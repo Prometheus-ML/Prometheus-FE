@@ -1,2 +1,0 @@
-/project/:id/edit /project-edit?id=:id 301
-/project/:id /project-detail?id=:id 301
