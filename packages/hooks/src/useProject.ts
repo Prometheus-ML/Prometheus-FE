@@ -113,7 +113,8 @@ export function useProject() {
       setSelectedProject(data);
 
     } catch (error) {
-      console.error(`프로젝트 ${projectId} 조회 실패:`, error);
+      setSelectedProject(null);
+      throw error;
     } finally {
       setIsLoadingProject(false);
     }

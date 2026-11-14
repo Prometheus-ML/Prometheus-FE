@@ -598,17 +598,7 @@ export function useMyAttendance() {
       setError(null);
       
       const result = await event.checkInAttendance(eventId, data);
-      
-      // 출석 체크 성공 후 해당 이벤트의 출석 정보 업데이트
-      const updatedAttendance = await event.getMyAttendanceForEvent(eventId);
-      if (updatedAttendance) {
-        setMyAttendances(prev => 
-          prev.map(att => 
-            att.eventId === eventId ? updatedAttendance : att
-          )
-        );
-      }
-      
+      setMyAttendances(prev => [result, ...prev.filter(att => att.eventId !== eventId)]);
       return result;
     } catch (err: any) {
       const errorMessage = err?.message || '출석 체크에 실패했습니다.';

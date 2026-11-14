@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useEvent, useMyAttendance } from '@prometheus-fe/hooks';
+import { useEvent } from '@prometheus-fe/hooks';
 import { Event, EventFilter, AttendanceStatus, MyAttendance } from '@prometheus-fe/types';
 import { useAuthStore } from '@prometheus-fe/stores';
 import GlassCard from '@/src/components/GlassCard';
@@ -102,11 +102,10 @@ export default function EventPage() {
     fetchEvents,
     fetchAttendableEvents,
     fetchMyAttendances,
+    checkInAttendance,
     isLoadingAttendableEvents,
     isLoadingMyAttendances
   } = useEvent();
-
-  const { checkInAttendance } = useMyAttendance();
 
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [showEventModal, setShowEventModal] = useState(false);
@@ -161,9 +160,6 @@ export default function EventPage() {
       
       setAttendanceCode('');
       alert('출석 체크가 완료되었습니다!');
-      
-      // 출석 목록 새로고침
-      fetchMyAttendances();
     } catch (error: any) {
       setAttendanceError(error.message || '출석 체크에 실패했습니다.');
     } finally {
@@ -386,7 +382,7 @@ export default function EventPage() {
                              
                              <button
                                onClick={() => handleCheckIn(event)}
-                               disabled={isCheckingIn || (event.isAttendanceCodeRequired && event.hasAttendanceCode && !attendanceCode.trim()) || (event.isAttendanceCodeRequired && !event.hasAttendanceCode)}
+                               disabled={isCheckingIn || isLoadingMyAttendances || (event.isAttendanceCodeRequired && event.hasAttendanceCode && !attendanceCode.trim()) || (event.isAttendanceCodeRequired && !event.hasAttendanceCode)}
                                className="w-full inline-flex justify-center rounded-lg border border-transparent shadow-sm px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50"
                              >
                                {isCheckingIn ? (

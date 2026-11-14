@@ -205,9 +205,9 @@ function ProjectContent({ projectId }: { projectId: string }) {
   );
 
   useEffect(() => {
-    if (projectId) {
-      Promise.all([loadProject(), loadMembers()]);
-    }
+    void (async () => {
+      if (await loadProject()) await loadMembers();
+    })();
   }, [projectId]);
 
   // 좋아요 토글 처리
@@ -245,10 +245,11 @@ function ProjectContent({ projectId }: { projectId: string }) {
   const loadProject = async () => {
     try {
       setError('');
-      await fetchProject(parseInt(projectId));
-    } catch (e: any) {
-      console.error(e);
-      setError(e.message || '프로젝트를 불러오지 못했습니다.');
+      await fetchProject(Number(projectId));
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '프로젝트를 불러오지 못했습니다.');
+      return false;
     }
   };
 
@@ -316,7 +317,7 @@ function ProjectContent({ projectId }: { projectId: string }) {
   };
 
   // Loading state with skeleton
-  if (isLoadingProject && !error && !isLikeUpdating) {
+  if ((isLoadingProject || !selectedProject) && !error && !isLikeUpdating) {
     return (
       <div className="md:max-w-6xl max-w-xl mx-auto min-h-screen font-pretendard">
         {/* 헤더 */}
@@ -409,106 +410,14 @@ function ProjectContent({ projectId }: { projectId: string }) {
     );
   }
 
-  if (error) {
+  if (error || !selectedProject) {
     return (
-      <div className="md:max-w-6xl max-w-xl mx-auto min-h-screen font-pretendard">
-        <div className="p-3 bg-red-500/20 border border-red-500/30 rounded-md text-red-400 text-center">
-          {error}
-        </div>
-      </div>
-    );
-  }
-
-  if (!selectedProject) {
-    return (
-      <div className="md:max-w-6xl max-w-xl mx-auto min-h-screen font-pretendard">
-        {/* 헤더 */}
-        <header className="mx-4 px-6 py-6 border-b border-white/20">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <button 
-                onClick={() => router.back()} 
-                className="w-10 h-10 flex items-center justify-center text-[#FFFFFF] hover:text-[#e0e0e0] transition-colors"
-              >
-                <FontAwesomeIcon icon={faArrowLeft} className="w-5 h-5" />
-              </button>
-              <div>
-                <h1 className="text-xl font-kimm-bold text-[#FFFFFF]">프로젝트 상세</h1>
-                <p className="text-sm font-pretendard text-[#e0e0e0]">프로젝트 정보 및 팀원</p>
-              </div>
-            </div>
-          </div>
-        </header>
-
-        <div className="px-4 py-6">
-          {/* 프로젝트 제목 및 메타 정보 Skeleton */}
-          <div className="flex items-start justify-between mb-6">
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-4">
-                <div className="w-48 h-8 bg-gray-600 rounded"></div>
-                <div className="w-20 h-6 bg-gray-600 rounded"></div>
-                <div className="w-12 h-6 bg-gray-600 rounded"></div>
-              </div>
-              
-              {/* 프로젝트 링크 아이콘 Skeleton */}
-              <div className="flex items-center gap-4 mb-6">
-                <div className="w-6 h-6 bg-gray-600 rounded"></div>
-                <div className="w-6 h-6 bg-gray-600 rounded"></div>
-              </div>
-            </div>
-            
-            {/* 수정 버튼 Skeleton */}
-            <div className="w-16 h-8 bg-gray-600 rounded"></div>
-          </div>
-
-          {/* 이미지가 없을 때 빈 로고 표시 Skeleton */}
-          <div className="mb-8 flex justify-center">
-            <div className="w-64 h-64 bg-gray-600 rounded-lg"></div>
-          </div>
-
-          {/* 프로젝트 설명 Skeleton */}
-          <div className="mb-8">
-            <GlassCard className="p-6">
-              <div className="space-y-2">
-                <div className="w-full h-4 bg-gray-600 rounded"></div>
-                <div className="w-3/4 h-4 bg-gray-600 rounded"></div>
-                <div className="w-1/2 h-4 bg-gray-600 rounded"></div>
-              </div>
-            </GlassCard>
-          </div>
-
-          {/* 액션 버튼들 Skeleton */}
-          <div className="mb-8 flex items-center space-x-2">
-            <div className="w-16 h-8 bg-gray-600 rounded"></div>
-            <div className="w-16 h-8 bg-gray-600 rounded"></div>
-            <div className="w-16 h-8 bg-gray-600 rounded"></div>
-          </div>
-        </div>
-
-        {/* 구성원 Skeleton */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-2">
-            <GlassCard className="p-6">
-              <h2 className="text-lg font-semibold mb-4 text-white flex items-center">
-                <FontAwesomeIcon icon={faUsers} className="mr-2" />
-                구성원
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                {Array.from({ length: 6 }).map((_, index) => (
-                  <div key={index} className="bg-white/10 border border-white/20 rounded-lg p-3 text-center">
-                    <div className="flex items-center justify-center gap-1 mb-2">
-                      <div className="w-12 h-5 bg-gray-600 rounded"></div>
-                      <div className="w-20 h-6 bg-gray-600 rounded"></div>
-                      <div className="w-8 h-4 bg-gray-600 rounded"></div>
-                    </div>
-                    <div className="w-full h-3 bg-gray-600 rounded mt-2"></div>
-                  </div>
-                ))}
-              </div>
-            </GlassCard>
-          </div>
-        </div>
-      </div>
+      <main className="mx-auto max-w-4xl px-6 py-16 text-center text-white">
+        <p role="alert">{error || '프로젝트를 찾을 수 없습니다.'}</p>
+        <Link href="/project" className="mt-4 inline-block text-red-400 hover:text-red-300">
+          프로젝트 목록으로 돌아가기
+        </Link>
+      </main>
     );
   }
 
