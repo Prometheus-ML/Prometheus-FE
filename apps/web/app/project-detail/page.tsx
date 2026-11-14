@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { Suspense, useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useProject, useImage, useMember } from '@prometheus-fe/hooks';
@@ -91,9 +91,29 @@ function ConfirmModal({ show, title, message, confirmText, onConfirm, onCancel }
 }
 
 export default function ProjectDetailPage() {
-  const params = useParams();
+  return (
+    <Suspense fallback={<p role="status">프로젝트를 불러오는 중입니다.</p>}>
+      <ProjectFromUrl />
+    </Suspense>
+  );
+}
+
+function ProjectFromUrl() {
+  const projectId = useSearchParams().get('id');
+  if (!projectId || !/^[1-9]\d*$/.test(projectId) || !Number.isSafeInteger(Number(projectId))) {
+    return (
+      <main className="mx-auto max-w-4xl px-6 py-16 text-white">
+        <p>유효한 프로젝트 주소가 아닙니다.</p>
+        <Link href="/project">프로젝트 목록으로 돌아가기</Link>
+      </main>
+    );
+  }
+
+  return <ProjectContent key={projectId} projectId={projectId} />;
+}
+
+function ProjectContent({ projectId }: { projectId: string }) {
   const router = useRouter();
-  const projectId = params?.id as string;
 
   const {
     selectedProject,
@@ -581,7 +601,7 @@ export default function ProjectDetailPage() {
           {/* 수정 버튼 - team_leader일 때만 오른쪽 위에 고정 */}
           {isMember && (
             <Link
-              href={`/project/${projectId}/edit`}
+              href={`/project-edit?id=${projectId}`}
               className="inline-flex items-center px-3 py-1.5 rounded bg-white/10 border border-white/20 text-white hover:bg-white/20 transition-colors flex-shrink-0"
             >
               <FontAwesomeIcon icon={faEdit} className="mr-1 h-3 w-3" />

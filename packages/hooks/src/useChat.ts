@@ -187,7 +187,6 @@ export const useChat = (options: UseChatOptions = {}): [ChatState, ChatActions] 
       setState(prev => ({ ...prev, isConnected: false, isLoading: true, error: null }));
 
       const wsUrl = chatApi.getWebSocketUrl(roomId, token);
-      console.log('Connecting to WebSocket:', wsUrl);
       
       const ws = new WebSocket(wsUrl);
       

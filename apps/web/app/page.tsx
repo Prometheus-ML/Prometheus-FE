@@ -296,7 +296,7 @@ export default function HomePage() {
                   <div className="p-6 h-full">
                     <div 
                       className="rounded-lg p-4 cursor-pointer hover:bg-white/10 transition-colors"
-                      onClick={() => window.location.href = `/project/${project.id}`}
+                      onClick={() => window.location.href = `/project-detail?id=${project.id}`}
                     >
                       {/* 프로젝트 이미지 */}
                       <div className="mb-4">

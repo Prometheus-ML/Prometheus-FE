@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { Suspense, useState, useEffect } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import ProjectForm from '@/src/components/project/ProjectForm';
 import { useProject } from '@prometheus-fe/hooks';
@@ -12,9 +12,29 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowLeft, faEdit } from '@fortawesome/free-solid-svg-icons';
 
 export default function EditProjectPage() {
-  const params = useParams();
+  return (
+    <Suspense fallback={<p role="status">프로젝트를 불러오는 중입니다.</p>}>
+      <ProjectFromUrl />
+    </Suspense>
+  );
+}
+
+function ProjectFromUrl() {
+  const projectId = useSearchParams().get('id');
+  if (!projectId || !/^[1-9]\d*$/.test(projectId) || !Number.isSafeInteger(Number(projectId))) {
+    return (
+      <main className="mx-auto max-w-4xl px-6 py-16 text-white">
+        <p>유효한 프로젝트 주소가 아닙니다.</p>
+        <Link href="/project">프로젝트 목록으로 돌아가기</Link>
+      </main>
+    );
+  }
+
+  return <ProjectContent key={projectId} projectId={projectId} />;
+}
+
+function ProjectContent({ projectId }: { projectId: string }) {
   const router = useRouter();
-  const projectId = params?.id as string;
 
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -141,7 +161,7 @@ export default function EditProjectPage() {
       }
       
       alert('프로젝트가 수정되었습니다!');
-      router.push(`/project/${projectId}`);
+      router.push(`/project-detail?id=${projectId}`);
     } catch (e: any) {
       console.error('프로젝트 수정 실패:', e);
       const errorMessage = e?.message || '프로젝트 수정에 실패했습니다.';
@@ -181,7 +201,7 @@ export default function EditProjectPage() {
             }
           </p>
           <Link 
-            href={`/project/${projectId}`} 
+            href={`/project-detail?id=${projectId}`} 
             className="text-red-400 hover:text-red-300 inline-flex items-center"
           >
             <FontAwesomeIcon icon={faArrowLeft} className="mr-1" />
@@ -213,7 +233,7 @@ export default function EditProjectPage() {
             다시 시도
           </RedButton>
           <Link 
-            href={`/project/${projectId}`} 
+            href={`/project-detail?id=${projectId}`} 
             className="text-red-400 hover:text-red-300 inline-flex items-center"
           >
             <FontAwesomeIcon icon={faArrowLeft} className="mr-1" />
@@ -247,7 +267,7 @@ export default function EditProjectPage() {
       <header className="mx-4 px-6 py-6 border-b border-white/20">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Link href={`/project/${projectId}`} className="w-10 h-10 flex items-center justify-center text-[#FFFFFF] hover:text-[#e0e0e0] transition-colors">
+            <Link href={`/project-detail?id=${projectId}`} className="w-10 h-10 flex items-center justify-center text-[#FFFFFF] hover:text-[#e0e0e0] transition-colors">
               <FontAwesomeIcon icon={faArrowLeft} className="w-5 h-5" />
             </Link>
             <div>

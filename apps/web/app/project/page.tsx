@@ -330,7 +330,7 @@ export default function ProjectPage() {
               <GlassCard 
                 key={project.id} 
                 className="overflow-hidden hover:bg-white/20 transition-colors border border-white/20 cursor-pointer group"
-                onClick={() => window.location.href = `/project/${project.id}`}
+                onClick={() => window.location.href = `/project-detail?id=${project.id}`}
               >
                 <div className="p-4">
                   {/* 프로젝트 이미지 */}

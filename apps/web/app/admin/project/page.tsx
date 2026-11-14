@@ -373,13 +373,13 @@ export default function AdminProjectPage() {
                   </div>
                   <div className="flex items-center space-x-2">
                     <Link 
-                      href={`/project/${project.id}`}
+                      href={`/project-detail?id=${project.id}`}
                       className="text-blue-400 hover:text-blue-300 text-sm font-medium"
                     >
                       상세보기
                     </Link>
                     <Link 
-                      href={`/project/${project.id}/edit`}
+                      href={`/project-edit?id=${project.id}`}
                       className="text-green-400 hover:text-green-300 text-sm font-medium"
                     >
                       편집

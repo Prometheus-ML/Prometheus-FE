@@ -437,7 +437,7 @@ export default function ProfileModal({
                           {userProjects.map((project) => (
                             <Link
                               key={project.id}
-                              href={`/project/${project.id}`}
+                              href={`/project-detail?id=${project.id}`}
                               className="block p-3 bg-white/10 rounded-lg hover:bg-white/20 transition-colors border border-white/20 group"
                             >
                               <div className="flex items-start justify-between">
