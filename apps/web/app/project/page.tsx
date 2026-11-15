@@ -27,7 +27,9 @@ interface ProjectFilters {
 }
 
 export default function ProjectPage() {
-  const { isAuthenticated } = useAuthStore();
+  const user = useAuthStore((state) => state.user);
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const isAuthenticated = Boolean(user && accessToken);
   const {
     allProjects,
     fetchProjects,
@@ -226,7 +228,7 @@ export default function ProjectPage() {
 
         <div className="px-4 py-6">
           {/* 검색 및 필터 - 로그인 상태에서만 표시 */}
-          {isAuthenticated() && (
+          {isAuthenticated && (
             <div className="mb-6 space-y-4">
               <QueryBar
                 searchTerm={searchTerm}
@@ -285,7 +287,7 @@ export default function ProjectPage() {
 
       <div className="px-4 py-6">
         {/* 검색 및 필터 - 로그인 상태에서만 표시 */}
-        {isAuthenticated() && (
+        {isAuthenticated && (
           <div className="mb-6 space-y-4">
             <QueryBar
               searchTerm={searchTerm}

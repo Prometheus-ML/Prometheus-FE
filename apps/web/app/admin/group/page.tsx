@@ -459,7 +459,7 @@ export default function AdminGroupPage() {
                     <div className="flex items-center space-x-4 text-sm text-gray-300">
                       <span className="flex items-center">
                         <FontAwesomeIcon icon={faUsers} className="mr-1" />
-                        멤버: {group.member_count || 0}명
+                        멤버: {group.current_member_count || 0}명
                       </span>
                       <span className="flex items-center">
                         <FontAwesomeIcon icon={faHeart} className="mr-1" />

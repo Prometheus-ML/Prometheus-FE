@@ -27,6 +27,7 @@ export default function MyPage() {
   const { user, canAccessAdministrator, logout } = useAuthStore();
   const [daysCount, setDaysCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [profileError, setProfileError] = useState(false);
   const { myProfile, getMyProfile, isLoadingProfile } = useMember();
   const router = useRouter();
 
@@ -47,7 +48,8 @@ export default function MyPage() {
 
   useEffect(() => {
     if (!user) return;
-    
+
+    setProfileError(false);
     getMyProfile()
       .then((userData: MyProfileResponse) => {
         // 활동 시작일로부터 경과일 계산
@@ -61,6 +63,7 @@ export default function MyPage() {
       })
       .catch((error: Error) => {
         console.error('Failed to fetch user profile:', error);
+        setProfileError(true);
       });
   }, [user, getMyProfile]);
 
@@ -74,7 +77,7 @@ export default function MyPage() {
   );
 
   // Loading state
-  if (isLoading) {
+  if (isLoading || (user && !myProfile && !profileError)) {
     return (
       <div className="md:max-w-4xl max-w-lg mx-auto min-h-screen font-pretendard">
         {/* Header Skeleton */}
@@ -168,7 +171,14 @@ export default function MyPage() {
 
       {/* Main Content */}
       <main className="px-4 pb-8 flex-1">
-        {user && myProfile ? (
+        {user && !myProfile ? (
+          <GlassCard className="my-8 p-8 text-center">
+            <p className="text-[#FFFFFF] font-pretendard mb-4">프로필을 불러오지 못했습니다.</p>
+            <button onClick={() => window.location.reload()} className="text-[#ffa282] font-pretendard">
+              다시 시도
+            </button>
+          </GlassCard>
+        ) : user && myProfile ? (
           <>
             {/* Personalized Greeting */}
             <div className="mb-8 pt-6 flex items-start justify-between gap-4">
