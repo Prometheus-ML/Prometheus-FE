@@ -23,6 +23,7 @@ interface GroupModalProps {
   group: Group;
   isOpen: boolean;
   onClose: () => void;
+  onMembershipChanged?: () => void;
 }
 
 const CATEGORIES = [
@@ -30,7 +31,7 @@ const CATEGORIES = [
   { value: 'CASUAL', label: '취미 그룹' },
 ] as const;
 
-export default function GroupModal({ group, isOpen, onClose }: GroupModalProps) {
+export default function GroupModal({ group, isOpen, onClose, onMembershipChanged }: GroupModalProps) {
   const { user } = useAuthStore();
   const {
     members,
@@ -41,6 +42,7 @@ export default function GroupModal({ group, isOpen, onClose }: GroupModalProps) 
     isLoadingJoinRequests,
     isTogglingLike,
     isDeletingGroup,
+    isLeavingGroup,
     fetchGroupMembers,
     fetchJoinRequests,
     approveMember,
@@ -53,6 +55,7 @@ export default function GroupModal({ group, isOpen, onClose }: GroupModalProps) 
     canViewJoinRequests,
     canDeleteGroup,
     requestJoinGroup, // 가입 신청 함수 추가
+    leaveGroup,
     checkUserMembership, // 가입 상태 확인 함수 추가
     canJoinGroup, // 가입 가능 여부 확인 함수 추가
     hasPendingRequest, // 가입 신청 중인지 확인 함수 추가
@@ -209,6 +212,18 @@ export default function GroupModal({ group, isOpen, onClose }: GroupModalProps) 
     } catch (err) {
       console.error('그룹 가입 신청 실패:', err);
       setError('그룹 가입 신청에 실패했습니다.');
+    }
+  };
+
+  const handleLeaveGroup = async () => {
+    if (!confirm('이 모임에서 나가시겠습니까?')) return;
+    try {
+      await leaveGroup(group.id);
+      onClose();
+      onMembershipChanged?.();
+    } catch (err) {
+      console.error('그룹 탈퇴 실패:', err);
+      setError('그룹 탈퇴에 실패했습니다.');
     }
   };
 
@@ -384,10 +399,13 @@ export default function GroupModal({ group, isOpen, onClose }: GroupModalProps) 
 
                 {/* 이미 멤버인 경우 표시 */}
                 {isGroupMember(group.id) && (
-                  <div className="flex items-center space-x-2 px-4 py-2 rounded-lg bg-blue-600/20 text-blue-400 border border-blue-600/30">
-                    <FontAwesomeIcon icon={faCheck} className="mr-2" />
-                    <span>이미 멤버</span>
-                  </div>
+                  <button
+                    onClick={handleLeaveGroup}
+                    disabled={isLeavingGroup}
+                    className="px-4 py-2 rounded-lg bg-red-600/20 text-red-400 border border-red-600/30 disabled:opacity-50"
+                  >
+                    {isLeavingGroup ? '탈퇴 중...' : '모임 나가기'}
+                  </button>
                   )}
               </>
             )}

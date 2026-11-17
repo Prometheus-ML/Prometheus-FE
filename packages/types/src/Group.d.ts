@@ -21,6 +21,13 @@ export interface GroupMember {
   gen: number;
 }
 
+export interface MyGroupMembership {
+  group_id: number;
+  member_id: string;
+  status: 'approved' | 'pending' | 'rejected';
+  role: string;
+}
+
 export interface GroupJoinRequest {
   member_id: string;
   id: number;

@@ -522,6 +522,10 @@ export default function GroupPage() {
         <GroupModal
           isOpen={showGroupDetail}
           onClose={() => setShowGroupDetail(false)}
+          onMembershipChanged={() => {
+            void loadGroups();
+            void checkUserMembership(selectedGroup.id);
+          }}
           group={selectedGroup}
         />
       )}

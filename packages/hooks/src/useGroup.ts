@@ -27,7 +27,7 @@ export function useGroup() {
   const [isTogglingLike, setIsTogglingLike] = useState(false);
   const [isDeletingGroup, setIsDeletingGroup] = useState(false);
   const [isLeavingGroup, setIsLeavingGroup] = useState(false);
-  const [userMembershipStatus, setUserMembershipStatus] = useState<Record<number, 'member' | 'pending' | 'none'>>({});
+  const [userMembershipStatus, setUserMembershipStatus] = useState<Record<number, 'member' | 'pending' | 'rejected' | 'none'>>({});
   const [isCheckingMembership, setIsCheckingMembership] = useState(false);
 
   // 사용자가 가입 요청을 볼 수 있는 권한이 있는지 확인
@@ -318,9 +318,21 @@ export function useGroup() {
     }
     try {
       await group.requestJoinGroup(groupId);
+      setUserMembershipStatus(prev => ({ ...prev, [Number(groupId)]: 'pending' }));
     } catch (error) {
       console.error(`그룹 ${groupId} 가입 요청 실패:`, error);
       throw error;
+    }
+  }, [group]);
+
+  const leaveGroup = useCallback(async (groupId: number | string) => {
+    if (!group) throw new Error('group is not available');
+    try {
+      setIsLeavingGroup(true);
+      await group.leaveGroup(groupId);
+      setUserMembershipStatus(prev => ({ ...prev, [Number(groupId)]: 'none' }));
+    } finally {
+      setIsLeavingGroup(false);
     }
   }, [group]);
 
@@ -376,40 +388,17 @@ export function useGroup() {
     try {
       setIsCheckingMembership(true);
       
-      // 먼저 멤버 목록에서 사용자 확인
-      const groupMembers = await group.listGroupMembers(groupId);
-      const isMember = groupMembers.some((member: any) => member.member_id === user.id);
-      
-      if (isMember) {
-        setUserMembershipStatus(prev => ({
-          ...prev,
-          [Number(groupId)]: 'member'
-        }));
-        return;
-      }
-
-      // 가입 요청 목록에서 사용자 확인
-      try {
-        const joinRequests = await group.listGroupJoinRequests(groupId);
-        const hasPendingRequest = joinRequests.some((request: any) => request.member_id === user.id);
-        
-        setUserMembershipStatus(prev => ({
-          ...prev,
-          [Number(groupId)]: hasPendingRequest ? 'pending' : 'none'
-        }));
-      } catch (error) {
-        // 가입 요청 목록을 볼 수 없는 경우 (권한 없음) 멤버가 아닌 것으로 간주
-        setUserMembershipStatus(prev => ({
-          ...prev,
-          [Number(groupId)]: 'none'
-        }));
-      }
-    } catch (error) {
-      console.error(`그룹 ${groupId} 가입 상태 확인 실패:`, error);
+      const membership = await group.getMyGroupInfo(groupId);
       setUserMembershipStatus(prev => ({
         ...prev,
-        [Number(groupId)]: 'none'
+        [Number(groupId)]: membership.status === 'approved' ? 'member' : membership.status
       }));
+    } catch (error: any) {
+      if (error?.status === 404) {
+        setUserMembershipStatus(prev => ({ ...prev, [Number(groupId)]: 'none' }));
+      } else {
+        console.error(`그룹 ${groupId} 가입 상태 확인 실패:`, error);
+      }
     } finally {
       setIsCheckingMembership(false);
     }
@@ -473,6 +462,7 @@ export function useGroup() {
     fetchGroupLikes,
     checkUserLikedGroup,
     requestJoinGroup,
+    leaveGroup,
     filterGroupsByCategory,
     
     // 핸들러들
