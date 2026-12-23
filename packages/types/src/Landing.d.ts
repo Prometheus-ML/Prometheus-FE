@@ -17,7 +17,7 @@ export interface LandingHonorHall {
 
 export interface LandingInterview {
   id: number;
-  member_id: string;
+  member_id?: string;
   member_name: string;
   member_gen: number;
   gen: number;

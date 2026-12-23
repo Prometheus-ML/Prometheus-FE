@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useContext, useRef } from 'react';
+import { ReviewProfileContext } from '@/src/context/ReviewProfile';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useAuthStore } from '@prometheus-fe/stores';
@@ -10,8 +11,11 @@ import GlassCard from '@/src/components/GlassCard';
 import RedButton from '@/src/components/RedButton';
 
 export default function MyPage() {
-  const { isAuthenticated } = useAuthStore();
-  const { getMyProfile, updateMyProfile, myProfile, isLoadingProfile } = useMember();
+  const { isAuthenticated, user } = useAuthStore();
+  const { getMyProfile, updateMyProfile, myProfile: fetchedProfile, isLoadingProfile } = useMember();
+  const review = useContext(ReviewProfileContext);
+  const reviewedProfile = review && review.id === user?.id ? review : null;
+  const myProfile = reviewedProfile ?? fetchedProfile;
   const { getThumbnailUrl, uploadImage, validateImageFile } = useImage();
 
   // 상태 관리
@@ -48,7 +52,7 @@ export default function MyPage() {
   // 내 프로필 로드
   const loadMyProfile = useCallback(async () => {
     try {
-      const data = await getMyProfile();
+      const data = reviewedProfile ?? await getMyProfile();
       if (data) {
         const imageUrl = data.profile_image_url ?? '';
         // draft 동기화
@@ -73,7 +77,7 @@ export default function MyPage() {
     } catch (err) {
       console.error('Failed to load my profile:', err);
     }
-  }, [getMyProfile]);
+  }, [getMyProfile, reviewedProfile]);
 
   // 이미지 선택 트리거
   const triggerMyProfileImageSelect = useCallback(() => {

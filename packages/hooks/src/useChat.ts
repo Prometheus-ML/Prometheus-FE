@@ -230,6 +230,8 @@ export const useChat = (options: UseChatOptions = {}): [ChatState, ChatActions] 
       ws.onclose = (event) => {
         clearTimeout(connectionTimeout);
         console.log('WebSocket closed:', event.code, event.reason);
+
+        const accessRevoked = event.code === 4003 && wsRef.current === ws;
         
         // 현재 WebSocket 인스턴스인 경우에만 null로 설정
         if (wsRef.current === ws) {
@@ -240,8 +242,14 @@ export const useChat = (options: UseChatOptions = {}): [ChatState, ChatActions] 
         setState(prev => ({ 
           ...prev, 
           isConnected: false,
-          isLoading: false 
+          isLoading: false,
+          ...(accessRevoked && {
+            messages: [],
+            error: '이 채팅방에 더 이상 참여할 수 없습니다.',
+          }),
         }));
+
+        if (event.code === 4003) return;
         
         // 정상 종료가 아닌 경우에만 재연결 시도
         if (event.code !== 1000 && event.code !== 1001 && reconnectAttemptsRef.current < maxReconnectAttempts) {

@@ -23,6 +23,7 @@ import type {
   MyGroupMembership,
   GroupJoinRequest,
   GroupLikeInfo,
+  GroupDeleteResponse,
 } from '@prometheus-fe/types';
 
 export class GroupApi {
@@ -79,6 +80,11 @@ export class GroupApi {
       console.error(`Error fetching group ${groupId}:`, error);
       throw new Error(error.message || 'Failed to fetch group');
     }
+  }
+
+  // 그룹 삭제 (소유자용)
+  async deleteGroup(groupId: number | string): Promise<GroupDeleteResponse> {
+    return this.api.delete<GroupDeleteResponse>(`${this.base}/${groupId}`);
   }
 
   // 그룹 가입 요청

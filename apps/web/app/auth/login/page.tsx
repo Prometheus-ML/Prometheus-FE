@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useAuthStore } from "@prometheus-fe/stores";
+import { startGoogleOAuth } from "@/src/lib/googleOAuthState";
 
 export default function LoginPage() {
   const [isLoadingApple, setIsLoadingApple] = useState(false);
@@ -10,7 +11,8 @@ export default function LoginPage() {
 
   const handleGoogleLogin = async () => {
     try {
-      const response = await getGoogleAuthUrl();
+      const state = startGoogleOAuth(window.sessionStorage, window.crypto);
+      const response = await getGoogleAuthUrl(state);
       if (response?.auth_url) {
         window.location.href = response.auth_url;
       } else {

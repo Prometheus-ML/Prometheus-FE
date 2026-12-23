@@ -6,7 +6,7 @@ export type ApiClientOptions = {
 };
 
 export type AuthCallbacks = {
-  onUnauthorized?: (responseText: string) => Promise<void> | void; // 401·419 처리
+  onUnauthorized?: (responseText: string) => Promise<boolean> | boolean; // 401 처리 및 갱신 성공 여부
   onForbidden?: (responseText: string) => Promise<void> | void; // 403 처리
   onRefreshFailed?: () => Promise<void> | void; // refresh 도 실패
   getAccessToken?: () => string | null | undefined; // 액세스 토큰 가져오기
@@ -84,7 +84,6 @@ export class ApiClient {
 
     try {
       const response = await fetch(url, config);
-      if (retryCount > 3) throw new Error('Too many retries');
 
       if (endpoint.includes('/auth/apple')) {
         console.log('[ApiClient] Response received:', {
@@ -97,8 +96,11 @@ export class ApiClient {
 
       if (response.status === 401) {
         const responseText = await response.text();
-        await this.authCallbacks.onUnauthorized?.(responseText);
-        return this.request<T>(endpoint, options, retryCount + 1);
+        if (endpoint !== '/auth/refresh' && retryCount === 0 && await this.authCallbacks.onUnauthorized?.(responseText)) {
+          return this.request<T>(endpoint, options, retryCount + 1);
+        }
+        if (retryCount > 0) this.authCallbacks.onRefreshFailed?.();
+        throw { status: 401, data: null, message: '로그인이 필요합니다.' } as any;
       }
 
       if (response.status === 403) {

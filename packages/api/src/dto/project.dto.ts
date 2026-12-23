@@ -34,6 +34,7 @@ export interface GetprojectRequest {
   page?: number;
   size?: number;
   gen?: number;
+  max_gen?: number;
   status?: string;
   search?: string;
   keywords?: string[];
@@ -90,7 +91,7 @@ export interface GetProjectMembersRequest {
 }
 
 export interface GetProjectMembersDto {
-  members: ProjectMember[];
+  members: Array<Omit<ProjectMember, 'member_id'> & { member_id?: string }>;
   total: number;
   page: number;
   size: number;

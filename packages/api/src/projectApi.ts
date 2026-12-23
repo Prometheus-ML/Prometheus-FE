@@ -76,6 +76,7 @@ export class ProjectApi {
       if (params?.page) sp.set('page', String(params.page));
       if (params?.size) sp.set('size', String(params.size));
       if (params?.gen) sp.set('gen', String(params.gen));
+      if (params?.max_gen !== undefined) sp.set('max_gen', String(params.max_gen));
       if (params?.status) sp.set('status', params.status);
       if (params?.search) sp.set('search', params.search);
       if (params?.keywords) sp.set('keywords', params.keywords.join(','));

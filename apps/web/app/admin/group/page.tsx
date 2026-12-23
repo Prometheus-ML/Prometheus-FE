@@ -197,7 +197,7 @@ export default function AdminGroupPage() {
       await approveMember(selectedGroupId, memberId);
     } catch (err) {
       console.error('멤버 승인 실패:', err);
-      setError('멤버 승인에 실패했습니다.');
+      setError(err instanceof Error ? err.message : '멤버 승인에 실패했습니다.');
     }
   };
 

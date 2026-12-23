@@ -2,6 +2,7 @@ import { ApiClient } from './apiClient';
 import type {
   MemberListRequest,
   MemberListResponse,
+  MemberPublicListItem,
   MemberResponse,
   MemberCreateRequest,
   MemberUpdateRequest,
@@ -81,7 +82,7 @@ export class MemberApi {
     if (params?.limit) searchParams.set('limit', String(params.limit));
     
     const query = searchParams.toString() ? `?${searchParams.toString()}` : '';
-    return this.api.get<any[]>(`${this.base}/ids${query}`);
+    return this.api.get<Array<MemberPublicListItem & { id?: string }>>(`${this.base}/ids${query}`);
   }
 
   // 10. 공개 멤버 목록 조회
@@ -91,9 +92,7 @@ export class MemberApi {
     if (params?.size) searchParams.set('size', String(params.size));
     if (params?.search) searchParams.set('search', params.search);
     if (params?.status) searchParams.set('status', params.status);
-    if (params?.executive !== undefined) searchParams.set('executive', String(params.executive));
     if (params?.gen !== undefined) searchParams.set('gen', String(params.gen));
-    if (params?.mbti) searchParams.set('mbti', params.mbti);
     if (params?.school) searchParams.set('school', params.school);
     
     const query = searchParams.toString() ? `?${searchParams.toString()}` : '';

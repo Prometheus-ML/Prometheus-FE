@@ -28,7 +28,6 @@ export interface LandingHonorHallListResponseDto {
 export interface LandingInterviewListResponseDto {
   interviews: {
     id: number;
-    member_id: string;
     member_name: string;
     member_gen: number;
     gen: number;

@@ -145,7 +145,7 @@ export default function GroupModal({ group, isOpen, onClose, onMembershipChanged
       }
     } catch (err) {
       console.error('멤버 승인 실패:', err);
-      setError('멤버 승인에 실패했습니다.');
+      setError(err instanceof Error ? err.message : '멤버 승인에 실패했습니다.');
     }
   };
 
@@ -194,6 +194,7 @@ export default function GroupModal({ group, isOpen, onClose, onMembershipChanged
     try {
       await deleteGroup(group.id);
       onClose();
+      onMembershipChanged?.();
       alert('그룹이 성공적으로 삭제되었습니다.');
     } catch (err) {
       console.error('그룹 삭제 실패:', err);
@@ -250,7 +251,7 @@ export default function GroupModal({ group, isOpen, onClose, onMembershipChanged
           <h2 className="text-xl font-bold text-white">{group.name}</h2>
           <div className="flex items-center space-x-2">
             {/* 소유자만 그룹 삭제 가능 */}
-            {user && user.id === group.owner_id && (
+            {canDeleteGroup(group) && (
               <button
                 onClick={handleDeleteGroup}
                 disabled={isDeletingGroup}

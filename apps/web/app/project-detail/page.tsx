@@ -1,6 +1,7 @@
 'use client';
 
-import { Suspense, useState, useEffect } from 'react';
+import { Suspense, useState, useEffect, useContext } from 'react';
+import { ProjectReview } from '@/src/components/project/ProjectReview';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -99,7 +100,12 @@ export default function ProjectDetailPage() {
 }
 
 function ProjectFromUrl() {
-  const projectId = useSearchParams().get('id');
+  const params = useSearchParams();
+  const projectId = params.get('id');
+  const review = useContext(ProjectReview);
+  if (params.has('review') && (!review || params.get('review') !== '1')) {
+    return <p role="alert" className="p-8 text-center text-white">운영 백업을 확인할 수 없습니다.</p>;
+  }
   if (!projectId || !/^[1-9]\d*$/.test(projectId) || !Number.isSafeInteger(Number(projectId))) {
     return (
       <main className="mx-auto max-w-4xl px-6 py-16 text-white">
@@ -114,10 +120,11 @@ function ProjectFromUrl() {
 
 function ProjectContent({ projectId }: { projectId: string }) {
   const router = useRouter();
+  const review = useContext(ProjectReview);
 
   const {
-    selectedProject,
-    projectMembers,
+    selectedProject: apiProject,
+    projectMembers: apiMembers,
     isLoadingProject,
     isLoadingMembers,
     fetchProject,
@@ -131,6 +138,10 @@ function ProjectContent({ projectId }: { projectId: string }) {
     isProjectLeader,
     isProjectMember,
   } = useProject();
+  const snapshot = review?.find(project => project.id === Number(projectId));
+  const selectedProject = review ? snapshot : apiProject;
+  const projectMembers = review ? snapshot?.team ?? [] : apiMembers;
+  const [panelFailed, setPanelFailed] = useState(false);
 
   const { getMember } = useMember();
 
@@ -145,9 +156,9 @@ function ProjectContent({ projectId }: { projectId: string }) {
 
   // 실제 인증 상태 사용
   const { canAccessAdministrator, isAuthenticated } = useAuthStore();
-  const canManage = canAccessAdministrator(); // Administrator 이상
-  const isLeader = isProjectLeader(parseInt(projectId)); // 현재 사용자가 프로젝트 팀장인지
-  const isMember = isProjectMember(parseInt(projectId)); // 현재 사용자가 프로젝트 멤버인지
+  const canManage = !review && canAccessAdministrator(); // Administrator 이상
+  const isLeader = !review && isProjectLeader(parseInt(projectId)); // 현재 사용자가 프로젝트 팀장인지
+  const isMember = !review && isProjectMember(parseInt(projectId)); // 현재 사용자가 프로젝트 멤버인지
   const isActiveProject = selectedProject?.status === 'active'; // 프로젝트가 active 상태인지
   
   // Administrator 이상이거나, 프로젝트 멤버이면서 active 상태일 때만 수정 가능
@@ -205,14 +216,15 @@ function ProjectContent({ projectId }: { projectId: string }) {
   );
 
   useEffect(() => {
+    if (review) return;
     void (async () => {
       if (await loadProject()) await loadMembers();
     })();
-  }, [projectId]);
+  }, [projectId, review]);
 
   // 좋아요 토글 처리
   const handleLikeToggle = async () => {
-    if (!selectedProject || likeLoading || isLikeUpdating) return;
+    if (review || !selectedProject || likeLoading || isLikeUpdating) return;
     
     // 로그인하지 않은 사용자는 좋아요 기능 사용 불가
     if (!isAuthenticated()) {
@@ -317,7 +329,7 @@ function ProjectContent({ projectId }: { projectId: string }) {
   };
 
   // Loading state with skeleton
-  if ((isLoadingProject || !selectedProject) && !error && !isLikeUpdating) {
+  if (!review && (isLoadingProject || !selectedProject) && !error && !isLikeUpdating) {
     return (
       <div className="md:max-w-6xl max-w-xl mx-auto min-h-screen font-pretendard">
         {/* 헤더 */}
@@ -453,13 +465,13 @@ function ProjectContent({ projectId }: { projectId: string }) {
               {/* 좋아요 버튼 - 제목 오른쪽에 */}
               <button
                 onClick={handleLikeToggle}
-                disabled={likeLoading || !isAuthenticated()}
+                disabled={!!review || likeLoading || !isAuthenticated()}
                 className={`inline-flex items-center px-1 py-1 text-sm transition-colors ${
                   selectedProject.is_liked
                     ? 'text-red-300 hover:text-red-200'
                     : 'text-white hover:text-gray-300'
                 } ${likeLoading || !isAuthenticated() ? 'opacity-50 cursor-not-allowed' : ''}`}
-                title={!isAuthenticated() ? '로그인이 필요한 기능입니다' : ''}
+                title={review ? '운영 백업은 읽기 전용입니다' : !isAuthenticated() ? '로그인이 필요한 기능입니다' : ''}
               >
                 <FontAwesomeIcon 
                   icon={faHeart} 
@@ -520,7 +532,7 @@ function ProjectContent({ projectId }: { projectId: string }) {
         </div>
 
         {/* 이미지가 없을 때 빈 로고 표시 */}
-        {!isValidUrl(selectedProject.thumbnail_url) && !isValidUrl(selectedProject.panel_url) && (
+        {(panelFailed || (!isValidUrl(selectedProject.thumbnail_url) && !isValidUrl(selectedProject.panel_url))) && (
           <div className="mb-8 flex justify-center">
             <div className="w-64 h-64 bg-white/10 rounded-lg flex items-center justify-center">
               <FontAwesomeIcon icon={faFolder} className="text-white/30 text-6xl" />
@@ -555,15 +567,18 @@ function ProjectContent({ projectId }: { projectId: string }) {
               />
             </div>
           )} */}
-          {isValidUrl(selectedProject.panel_url) && (
+          {!panelFailed && isValidUrl(selectedProject.panel_url) && (
               <div className="mb-6">
               <Image
-                  src={getThumbnailUrl(selectedProject.panel_url!, 1000)}
+                  src={review ? selectedProject.panel_url! : getThumbnailUrl(selectedProject.panel_url!, 1000)}
+                  crossOrigin={review ? 'anonymous' : undefined}
+                  referrerPolicy={review ? 'no-referrer' : undefined}
                 alt="프로젝트 패널 이미지"
                   className="w-full max-w-5xl mx-auto rounded-lg shadow-lg object-cover"
                   width={1000}
                   height={500}
                 onError={(e) => {
+                  if (review) return setPanelFailed(true);
                   const target = e.target as HTMLImageElement;
                   if (target.src !== selectedProject.panel_url!) {
                     target.src = selectedProject.panel_url!;
@@ -631,22 +646,22 @@ function ProjectContent({ projectId }: { projectId: string }) {
         </div>
       </div>
 
-      <ConfirmModal
+      {!review && <ConfirmModal
         show={confirmDelete}
         title="프로젝트 삭제"
         message="정말 삭제하시겠습니까?"
         confirmText="삭제"
         onConfirm={handleDeleteProject}
         onCancel={() => setConfirmDelete(false)}
-      />
+      />}
 
-      <AddMemberModal
+      {!review && <AddMemberModal
         show={showMemberModal}
         mode={memberModalMode}
         member={selectedMember}
         onClose={closeMemberModal}
         onSubmit={submitMember}
-      />
+      />}
     </div>
   );
 }

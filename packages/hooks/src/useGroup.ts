@@ -63,9 +63,18 @@ export function useGroup() {
     }
     try {
       setIsLoadingGroups(true);
-      const data = await group.listGroups(params);
-      setGroups(data || []);
-      console.log('groups data:', data);
+      const data = await group.listGroups(params) || [];
+      const liked: typeof userLikedGroups = {};
+      const memberships: typeof userMembershipStatus = {};
+      for (const item of data) {
+        if (item.is_liked !== undefined) liked[item.id] = item.is_liked;
+        if (item.membership_status !== undefined) {
+          memberships[item.id] = item.membership_status === 'approved' ? 'member' : item.membership_status;
+        }
+      }
+      setGroups(data);
+      setUserLikedGroups(liked);
+      setUserMembershipStatus(memberships);
     } catch (error) {
       console.error('그룹 목록 조회 실패:', error);
       setGroups([]);
@@ -213,15 +222,12 @@ export function useGroup() {
     }
   }, [group, fetchGroupMembers]);
 
-  // 그룹 삭제 (관리자 전용)
+  // 그룹 삭제 (소유자용)
   const deleteGroup = useCallback(async (groupId: number | string) => {
-    if (!group) {
-      console.warn('group is not available. Ensure useGroup is used within ApiProvider.');
-      return;
-    }
+    if (!group) throw new Error('group is not available');
     try {
       setIsDeletingGroup(true);
-      await group.deleteGroupAdmin(groupId);
+      await group.deleteGroup(groupId);
       
       // 삭제된 그룹을 목록에서 제거
       setGroups(prev => prev.filter(g => g.id !== groupId));

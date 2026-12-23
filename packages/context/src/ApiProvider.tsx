@@ -74,10 +74,10 @@ export const ApiProvider = ({ children, router }: ApiProviderProps) => {
       onUnauthorized: async (responseText: string) => {
         try {
           // 토큰 갱신 시도
-          const refreshSuccess = await useAuthStore.getState().refreshAccessToken();
+          const refreshSuccess = !!useAuthStore.getState().getRefreshToken() && await useAuthStore.getState().refreshAccessToken();
           if (refreshSuccess) {
             // 토큰 갱신 성공 시 재요청
-            return;
+            return true;
           }
         } catch (error) {
           console.error('Token refresh failed:', error);
@@ -85,6 +85,7 @@ export const ApiProvider = ({ children, router }: ApiProviderProps) => {
         
         // 토큰 갱신 실패 시에만 로그아웃
         useAuthStore.getState().clearTokens();
+        return false;
       },
       onForbidden: () => {
         console.log('403 Forbidden - Access denied, redirecting to main page');
