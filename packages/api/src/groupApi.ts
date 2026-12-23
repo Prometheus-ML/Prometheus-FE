@@ -20,8 +20,10 @@ import {
 import type {
   Group,
   GroupMember,
+  MyGroupMembership,
   GroupJoinRequest,
   GroupLikeInfo,
+  GroupDeleteResponse,
 } from '@prometheus-fe/types';
 
 export class GroupApi {
@@ -78,6 +80,11 @@ export class GroupApi {
       console.error(`Error fetching group ${groupId}:`, error);
       throw new Error(error.message || 'Failed to fetch group');
     }
+  }
+
+  // 그룹 삭제 (소유자용)
+  async deleteGroup(groupId: number | string): Promise<GroupDeleteResponse> {
+    return this.api.delete<GroupDeleteResponse>(`${this.base}/${groupId}`);
   }
 
   // 그룹 가입 요청
@@ -216,14 +223,8 @@ export class GroupApi {
   }
 
   // 특정 그룹에서 내 정보 조회
-  async getMyGroupInfo(groupId: number | string): Promise<GroupMember> {
-    try {
-      const response = await this.api.get<GroupMember>(`${this.base}/${groupId}/my`);
-      return response;
-    } catch (error: any) {
-      console.error(`Error fetching my info for group ${groupId}:`, error);
-      throw new Error(error.message || 'Failed to fetch my group info');
-    }
+  async getMyGroupInfo(groupId: number | string): Promise<MyGroupMembership> {
+    return this.api.get<MyGroupMembership>(`${this.base}/${groupId}/my`);
   }
 
   // === 관리자용 API ===

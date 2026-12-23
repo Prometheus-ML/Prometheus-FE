@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useEvent, useMyAttendance } from '@prometheus-fe/hooks';
+import { useEvent, useEventDetail } from '@prometheus-fe/hooks';
 import { Event, EventFilter, AttendanceStatus, MyAttendance } from '@prometheus-fe/types';
 import { useAuthStore } from '@prometheus-fe/stores';
 import GlassCard from '@/src/components/GlassCard';
@@ -99,20 +99,18 @@ export default function EventPage() {
     events, 
     attendableEvents,
     myAttendances,
-    fetchEvents,
     fetchAttendableEvents,
     fetchMyAttendances,
+    checkInAttendance,
     isLoadingAttendableEvents,
     isLoadingMyAttendances
   } = useEvent();
-
-  const { checkInAttendance } = useMyAttendance();
+  const { fetchEvent, isLoading: loadingDetail, error: detailError } = useEventDetail();
 
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
-  const [showEventModal, setShowEventModal] = useState(false);
+  const [requestedEventId, setRequestedEventId] = useState<number | null>(null);
   const [showEventListModal, setShowEventListModal] = useState(false);
   const [filter, setFilter] = useState<EventFilter>({});
-  const [selectedAttendanceEvent, setSelectedAttendanceEvent] = useState<Event | null>(null);
 
   // 출석 관련 상태
   const [myAttendance, setMyAttendance] = useState<any>(null);
@@ -133,11 +131,6 @@ export default function EventPage() {
     fetchAttendableEvents(1, 10, initialFilter);
     fetchMyAttendances();
   }, [fetchAttendableEvents, fetchMyAttendances, user]);
-
-  const handleEventClick = (event: Event) => {
-    setSelectedEvent(event);
-    setShowEventModal(true);
-  };
 
   // 출석 가능 여부 확인
   const canCheckIn = (event: Event) => {
@@ -161,9 +154,6 @@ export default function EventPage() {
       
       setAttendanceCode('');
       alert('출석 체크가 완료되었습니다!');
-      
-      // 출석 목록 새로고침
-      fetchMyAttendances();
     } catch (error: any) {
       setAttendanceError(error.message || '출석 체크에 실패했습니다.');
     } finally {
@@ -224,20 +214,15 @@ export default function EventPage() {
 
   // 출석 기록에서 이벤트 상세 정보 가져오기
   const handleAttendanceCardClick = async (attendance: MyAttendance) => {
-    // 현재 로드된 이벤트 목록에서 해당 이벤트 찾기
-    let eventDetail = events.find(event => event.id === attendance.eventId);
-    
-    if (!eventDetail) {
-      // 이벤트가 로드되지 않은 경우, 전체 이벤트 목록에서 찾기
-      eventDetail = attendableEvents.find(event => event.id === attendance.eventId);
-    }
-    
-    if (eventDetail) {
-      setSelectedAttendanceEvent(eventDetail);
-      setShowEventModal(true);
-    } else {
-      // 여전히 찾을 수 없는 경우, API에서 직접 조회
-      console.log('이벤트 상세 정보를 가져올 수 없습니다:', attendance.eventId);
+    const { eventId } = attendance;
+    const cached = events.find(event => event.id === eventId)
+      ?? attendableEvents.find(event => event.id === eventId);
+    setRequestedEventId(cached ? null : eventId);
+    try {
+      setSelectedEvent(cached ?? await fetchEvent(eventId));
+    } catch {
+      // useEventDetail의 오류를 해당 출석 기록에 표시한다.
+      setSelectedEvent(null);
     }
   };
 
@@ -386,7 +371,7 @@ export default function EventPage() {
                              
                              <button
                                onClick={() => handleCheckIn(event)}
-                               disabled={isCheckingIn || (event.isAttendanceCodeRequired && event.hasAttendanceCode && !attendanceCode.trim()) || (event.isAttendanceCodeRequired && !event.hasAttendanceCode)}
+                               disabled={isCheckingIn || isLoadingMyAttendances || (event.isAttendanceCodeRequired && event.hasAttendanceCode && !attendanceCode.trim()) || (event.isAttendanceCodeRequired && !event.hasAttendanceCode)}
                                className="w-full inline-flex justify-center rounded-lg border border-transparent shadow-sm px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50"
                              >
                                {isCheckingIn ? (
@@ -474,15 +459,23 @@ export default function EventPage() {
                          {attendance.eventType || '기타'}
                        </span>
                      </div>
-                     <div className="text-sm text-gray-300 flex-shrink-0">
-                       <FontAwesomeIcon 
-                         icon={faEllipsisH} 
-                         className="w-4 h-4 text-gray-400 group-hover:text-white transition-colors cursor-pointer" 
-                         title="상세보기"
-                         onClick={() => handleAttendanceCardClick(attendance)}
-                       />
-                    </div>
+                    <button
+                      type="button"
+                      title="상세보기"
+                      aria-label={attendance.eventTitle + ' 상세보기'}
+                      className="p-2 text-gray-400 hover:text-white disabled:opacity-50"
+                      disabled={loadingDetail}
+                      onClick={() => handleAttendanceCardClick(attendance)}
+                    >
+                      <FontAwesomeIcon icon={faEllipsisH} className="w-4 h-4" />
+                    </button>
                   </div>
+                  {requestedEventId === attendance.eventId && loadingDetail && (
+                    <p role="status" className="mb-2 text-sm text-gray-300">행사 정보를 불러오고 있습니다.</p>
+                  )}
+                  {requestedEventId === attendance.eventId && detailError && (
+                    <p role="alert" className="mb-2 text-sm text-red-300">행사 정보를 불러오지 못했습니다. 상세보기를 다시 눌러 주세요.</p>
+                  )}
                   
                                        <div className="text-xs sm:text-sm text-gray-300 space-y-2">
                       {/* 장소와 이벤트 시간 */}
@@ -529,13 +522,9 @@ export default function EventPage() {
 
         {/* 행사 상세 모달 */}
         <EventModal
-          isOpen={showEventModal}
-          onClose={() => {
-            setShowEventModal(false);
-            setSelectedEvent(null);
-            setSelectedAttendanceEvent(null);
-          }}
-          event={selectedEvent || selectedAttendanceEvent}
+          isOpen={!!selectedEvent}
+          onClose={() => setSelectedEvent(null)}
+          event={selectedEvent}
         />
 
         {/* 전체 행사 목록 모달 */}

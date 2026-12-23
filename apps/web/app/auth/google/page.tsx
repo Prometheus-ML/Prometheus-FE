@@ -1,23 +1,34 @@
 "use client";
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '@prometheus-fe/stores';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
+import { consumeGoogleOAuthState } from '@/src/lib/googleOAuthState';
 
 export default function GoogleCallbackPage() {
   const router = useRouter();
   const [localError, setLocalError] = useState<string | null>(null);
+  const processing = useRef(false);
   const { googleCallback, isLoading, error, clearError } = useAuthStore();
 
   useEffect(() => {
     const handleGoogleCallback = async () => {
+      if (processing.current) return;
+      processing.current = true;
       // 기존 에러 클리어
       clearError();
       
       const params = new URLSearchParams(window.location.search);
       const code = params.get('code');
       const errorParam = params.get('error');
+      const validState = consumeGoogleOAuthState(window.sessionStorage, params.get('state'));
+      window.history.replaceState(null, '', window.location.pathname);
+
+      if (!validState) {
+        setLocalError('로그인 요청을 확인할 수 없습니다. 다시 시도해주세요.');
+        return;
+      }
       
       if (errorParam) {
         setLocalError('Google 로그인이 취소되었거나 실패했습니다.');
@@ -30,8 +41,6 @@ export default function GoogleCallbackPage() {
       }
       
       try {
-        console.log('Google OAuth callback processing:', { code: code.substring(0, 10) + '...' });
-        
         // Store의 googleCallback 메서드 사용
         const success = await googleCallback(code);
         
@@ -47,7 +56,7 @@ export default function GoogleCallbackPage() {
     };
 
     handleGoogleCallback();
-  }, [googleCallback, clearError]);
+  }, [googleCallback, clearError, router]);
 
   return (
     <div className="min-h-screen">

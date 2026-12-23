@@ -273,21 +273,13 @@ export default function CoffeeChatPage() {
   const getRequesterSchool = useCallback((r: CoffeeChatRequest) => r.requester_school || '', []);
   const getRequesterMajor = useCallback((r: CoffeeChatRequest) => r.requester_major || '', []);
 
-  // 초기 로드
+  // 현재 탭의 조건이나 페이지가 바뀔 때 해당 목록만 조회한다.
   useEffect(() => {
-    if (isAuthenticated()) {
-      fetchAvailableUsers();
-      fetchSent();
-      fetchReceived();
-    }
-  }, [isAuthenticated, fetchAvailableUsers, fetchSent, fetchReceived]);
-
-  // 페이지 변경 시 다시 로드
-  useEffect(() => {
-    if (tab === 'available') {
-      fetchAvailableUsers();
-    }
-  }, [tab, fetchAvailableUsers]);
+    if (!isAuthenticated()) return;
+    if (tab === 'available') fetchAvailableUsers();
+    else if (tab === 'sent') fetchSent();
+    else fetchReceived();
+  }, [tab, isAuthenticated, fetchAvailableUsers, fetchSent, fetchReceived]);
 
   return (
     <div className="px-6 py-6">

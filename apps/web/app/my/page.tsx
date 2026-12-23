@@ -1,13 +1,14 @@
 "use client";
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useAuthStore } from '@prometheus-fe/stores';
 import { useMember } from '@prometheus-fe/hooks';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import type { MyProfileResponse } from '@prometheus-fe/types';
+import { ReviewProfileContext } from '@/src/context/ReviewProfile';
 import GlassCard from '@/src/components/GlassCard';
 import RedButton from '@/src/components/RedButton';
+import { useAuthHydrated } from '@/src/components/MemberOnly';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { 
   faBell, 
@@ -25,9 +26,15 @@ import {
 
 export default function MyPage() {
   const { user, canAccessAdministrator, logout } = useAuthStore();
-  const [daysCount, setDaysCount] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
-  const { myProfile, getMyProfile, isLoadingProfile } = useMember();
+  const hydrated = useAuthHydrated();
+  const [profileError, setProfileError] = useState(false);
+  const review = useContext(ReviewProfileContext);
+  const { myProfile: fetchedProfile, getMyProfile } = useMember();
+  const reviewedProfile = review && review.id === user?.id ? review : null;
+  const myProfile = reviewedProfile ?? (fetchedProfile?.id === user?.id ? fetchedProfile : null);
+  const daysCount = myProfile?.activity_start_date
+    ? Math.ceil(Math.abs(Date.now() - new Date(myProfile.activity_start_date).getTime()) / 86400000)
+    : 0;
   const router = useRouter();
 
   // 로그아웃 핸들러 추가
@@ -37,32 +44,14 @@ export default function MyPage() {
   };
 
   useEffect(() => {
-    // Add a small delay to show skeleton UI
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 500);
+    if (!user?.id || reviewedProfile) return;
 
-    return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    if (!user) return;
-    
-    getMyProfile()
-      .then((userData: MyProfileResponse) => {
-        // 활동 시작일로부터 경과일 계산
-        if (userData.activity_start_date) {
-          const startDate = new Date(userData.activity_start_date);
-          const today = new Date();
-          const diffTime = Math.abs(today.getTime() - startDate.getTime());
-          const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-          setDaysCount(diffDays);
-        }
-      })
-      .catch((error: Error) => {
-        console.error('Failed to fetch user profile:', error);
-      });
-  }, [user, getMyProfile]);
+    setProfileError(false);
+    getMyProfile().catch((error: Error) => {
+      console.error('Failed to fetch user profile:', error);
+      setProfileError(true);
+    });
+  }, [user?.id, reviewedProfile, getMyProfile]);
 
   // Skeleton UI Component
   const SkeletonCard = () => (
@@ -74,7 +63,7 @@ export default function MyPage() {
   );
 
   // Loading state
-  if (isLoading) {
+  if (!hydrated) {
     return (
       <div className="md:max-w-4xl max-w-lg mx-auto min-h-screen font-pretendard">
         {/* Header Skeleton */}
@@ -168,19 +157,26 @@ export default function MyPage() {
 
       {/* Main Content */}
       <main className="px-4 pb-8 flex-1">
-        {user && myProfile ? (
+        {user && !myProfile && profileError ? (
+          <GlassCard className="my-8 p-8 text-center">
+            <p className="text-[#FFFFFF] font-pretendard mb-4">프로필을 불러오지 못했습니다.</p>
+            <button onClick={() => window.location.reload()} className="text-[#ffa282] font-pretendard">
+              다시 시도
+            </button>
+          </GlassCard>
+        ) : user ? (
           <>
             {/* Personalized Greeting */}
             <div className="mb-8 pt-6 flex items-start justify-between gap-4">
               <div>
                 <h2 className="text-2xl font-pretendard text-[#FFFFFF] mb-2">
-                  <span className="text-[#FFFFFF]">{myProfile.name}</span> 님은{' '}
+                  <span className="text-[#FFFFFF]">{myProfile?.name ?? user.name}</span> 님은{' '}
                   <br/>
                   <span className="font-bold text-[#FF4500]">PROMETHEUS</span>와{' '}
-                  <span className="text-[#FFFFFF]">{daysCount}</span>일째
+                  <span className="text-[#FFFFFF]">{myProfile ? daysCount : '...'}</span>일째
                 </h2>
                 <div className="inline-block bg-[#8B0000]/20 border border-[#c2402a]/30 rounded-full px-3 py-1">
-                  <span className="text-[#ffa282] text-sm font-pretendard">{myProfile.gen || 0}기</span>
+                  <span className="text-[#ffa282] text-sm font-pretendard">{myProfile?.gen ?? user.gen ?? '...'}기</span>
                 </div>
               </div>
               {canAccessAdministrator() && (
@@ -321,7 +317,7 @@ export default function MyPage() {
             {/* Non-member Cards - Full Height Grid */}
             <div className="grid grid-cols-3 gap-4 h-2/3">
               {/* 프로메테우스의 철학 */}
-              <GlassCard href="/landing" className="p-4 flex flex-col justify-center items-center">
+              <GlassCard href="/about" className="p-4 flex flex-col justify-center items-center">
                 <div className="flex flex-col items-center text-center">
                   <div className="w-16 h-16 bg-[#8B0000]/20 rounded-full flex items-center justify-center mb-4 border border-[#c2402a]/30">
                     <FontAwesomeIcon icon={faLightbulb} className="w-8 h-8 text-[#ffa282]" />

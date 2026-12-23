@@ -113,7 +113,8 @@ export function useProject() {
       setSelectedProject(data);
 
     } catch (error) {
-      console.error(`프로젝트 ${projectId} 조회 실패:`, error);
+      setSelectedProject(null);
+      throw error;
     } finally {
       setIsLoadingProject(false);
     }
@@ -267,7 +268,8 @@ export function useProject() {
     try {
       setIsLoadingMembers(true);
       const data = await project.listMembers(projectId, params);
-      setProjectMembers(data.members || []);
+      // 공개 팀 목록에는 회원 ID가 없다. 참여 행의 id를 회원 ID로 쓰지 않는다.
+      setProjectMembers((data.members ?? []).map(member => ({ ...member, member_id: member.member_id ?? '' })));
 
     } catch (error) {
       console.error(`프로젝트 ${projectId} 멤버 목록 조회 실패:`, error);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { useGroup } from '@prometheus-fe/hooks';
 import { useImage } from '@prometheus-fe/hooks';
@@ -75,26 +75,7 @@ export default function GroupPage() {
     setFilters(newFilters);
   };
 
-  // 초기 로딩 및 필터 변경 시 목록 다시 로드
-  useEffect(() => {
-    loadGroups();
-  }, [filters.search, filters.category_filter]);
-
-  // 그룹 목록이 로드된 후 각 그룹의 좋아요 상태 확인
-  useEffect(() => {
-    if (groups.length > 0) {
-      groups.forEach(async (group) => {
-        try {
-          await checkUserLikedGroup(group.id);
-          await checkUserMembership(group.id); // 가입 상태 확인 추가
-        } catch (error) {
-          console.warn(`그룹 ${group.id} 상태 확인 실패:`, error);
-        }
-      });
-    }
-  }, [groups, checkUserLikedGroup, checkUserMembership]);
-
-  const loadGroups = async () => {
+  const loadGroups = useCallback(async () => {
     try {
       setError('');
       await fetchGroups({ page: 1, size: 50 });
@@ -102,7 +83,19 @@ export default function GroupPage() {
       console.error('그룹 목록 로드 실패:', err);
       setError('그룹 목록을 불러오지 못했습니다.');
     }
-  };
+  }, [fetchGroups]);
+
+  useEffect(() => {
+    void loadGroups();
+  }, [loadGroups]);
+
+  // Older API deployments do not include viewer state in the list response.
+  useEffect(() => {
+    for (const group of groups) {
+      if (group.is_liked === undefined) void checkUserLikedGroup(group.id);
+      if (group.membership_status === undefined) void checkUserMembership(group.id);
+    }
+  }, [groups, checkUserLikedGroup, checkUserMembership]);
   
   // 클라이언트 사이드 필터링
   const filteredGroups = useMemo(() => {
@@ -186,8 +179,6 @@ export default function GroupPage() {
   const handleJoinGroup = async (groupId: number) => {
     try {
       await requestJoinGroup(groupId);
-      // 가입 신청 후 가입 상태 다시 확인
-      await checkUserMembership(groupId);
       alert('가입 신청이 완료되었습니다.');
     } catch (err) {
       console.error('그룹 가입 신청 실패:', err);
@@ -522,6 +513,9 @@ export default function GroupPage() {
         <GroupModal
           isOpen={showGroupDetail}
           onClose={() => setShowGroupDetail(false)}
+          onMembershipChanged={() => {
+            void loadGroups();
+          }}
           group={selectedGroup}
         />
       )}

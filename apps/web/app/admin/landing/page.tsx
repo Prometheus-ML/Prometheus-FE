@@ -12,8 +12,7 @@ import HistoryTab from '@/src/components/landing/HistoryTab';
 
 
 export default function AdminLandingPage() {
-  const canAccessAdministrator = useAuthStore((s) => s.canAccessAdministrator);
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const canManageLanding = useAuthStore((s) => s.isAuthenticated() && s.canAccessSuper());
   
   // Hydration 완료 상태 관리
   const [isMounted, setIsMounted] = useState<boolean>(false);
@@ -43,23 +42,6 @@ export default function AdminLandingPage() {
     setIsMounted(true);
   }, []);
 
-  // 권한 체크 (hydration 완료 후에만)
-  useEffect(() => {
-    if (!isMounted) return;
-
-    if (!isAuthenticated()) {
-      alert('로그인이 필요합니다.');
-      window.location.href = '/auth/login';
-      return;
-    }
-
-    if (!canAccessAdministrator()) {
-      alert('관리자가 아닙니다.');
-      window.location.href = '/';
-      return;
-    }
-  }, [isMounted, isAuthenticated, canAccessAdministrator]);
-
   // 데이터 로드
   const loadData = useCallback(async (): Promise<void> => {
     try {
@@ -82,16 +64,13 @@ export default function AdminLandingPage() {
   }, [activeTab, getAdminSponsors, getAdminHonorHall, getAdminInterviews, getAdminLinks, getAdminHistories]);
 
   useEffect(() => {
-    if (!isMounted || !isAuthenticated() || !canAccessAdministrator()) return;
-    loadData();
-  }, [isMounted, loadData, isAuthenticated, canAccessAdministrator]);
+    if (isMounted && canManageLanding) void loadData();
+  }, [isMounted, canManageLanding, loadData]);
 
-  // 탭 변경 시 데이터 로드
-  useEffect(() => {
-    if (!isMounted || !isAuthenticated() || !canAccessAdministrator()) return;
-    loadData();
-  }, [activeTab, loadData, isAuthenticated, canAccessAdministrator]);
-
+  if (!isMounted) return null;
+  if (!canManageLanding) {
+    return <p role="alert" className="py-6 text-center">랜딩 관리는 Super 또는 Root 권한이 필요합니다.</p>;
+  }
 
   return (
     <div className="py-6">

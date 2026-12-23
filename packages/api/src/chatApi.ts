@@ -133,7 +133,7 @@ export class ChatApi {
    */
   getWebSocketUrl(chatRoomId: number, token: string): string {
     // ApiClient의 baseUrl을 직접 접근할 수 없으므로, 환경 변수나 설정에서 가져와야 함
-    const baseUrl = process.env.NEXT_PUBLIC_API_URI || 'http://localhost:8000';
+    const baseUrl = process.env.NEXT_PUBLIC_API_URI || process.env.EXPO_PUBLIC_API_URI || 'http://localhost:8000';
     
     // baseUrl에서 마지막 슬래시 제거
     const normalizedBaseUrl = baseUrl.replace(/\/$/, '');

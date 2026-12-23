@@ -414,14 +414,6 @@ export default function MemberModal({ isOpen, member, onClose, onSubmit, onDelet
       return;
     }
 
-    // 파일 크기 검증 (50MB 제한)
-    const maxSize = 50 * 1024 * 1024; // 50MB
-    if (file.size > maxSize) {
-      alert('이미지 파일 크기는 50MB를 초과할 수 없습니다.');
-      if (event.target) event.target.value = '';
-      return;
-    }
-
     // 파일 검증 (useImage 훅의 validateImageFile 사용)
     const validationError = validateImageFile(file);
     if (validationError) {

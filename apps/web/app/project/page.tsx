@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useContext } from 'react';
+import { ProjectReview, reviewProjectUrl } from '@/src/components/project/ProjectReview';
 import Link from 'next/link';
-import { useProject } from '@prometheus-fe/hooks';
+import { useApi } from '@prometheus-fe/context';
 import { useImage } from '@prometheus-fe/hooks';
 import { useAuthStore } from '@prometheus-fe/stores';
 import { Project } from '@prometheus-fe/types';
@@ -21,126 +22,113 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import Image from 'next/image';
 
-interface ProjectFilters {
-  search: string;
-  gen_filter: string;
-}
+const previousGenLimit = 4;
 
 export default function ProjectPage() {
-  const { isAuthenticated } = useAuthStore();
-  const {
-    allProjects,
-    fetchProjects,
-  } = useProject();
+  const review = useContext(ProjectReview);
+  const user = useAuthStore((state) => state.user);
+  const accessToken = useAuthStore((state) => state.accessToken);
+  const isAuthenticated = Boolean(user && accessToken);
+  const { project } = useApi();
 
   const { getThumbnailUrl, getDefaultImageUrl } = useImage();
 
   // 상태 관리
-  const [total, setTotal] = useState<number>(0);
-  const [page, setPage] = useState<number>(1);
+  const [saved] = useState<{ page: number; search: string; gen: string; top: number } | undefined>(
+    () => review ? window.history.state?.projectList : undefined,
+  );
+  const [result, setResult] = useState<{ projects: Project[]; total: number }>({ projects: [], total: 0 });
+  const [page, setPage] = useState<number>(saved?.page ?? 1);
   const [size] = useState<number>(15);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
 
   // 검색 상태
-  const [searchTerm, setSearchTerm] = useState<string>('');
-  const [selectedGen, setSelectedGen] = useState<string>('all');
-  const [isSearchLoading, setIsSearchLoading] = useState<boolean>(false);
-  const [appliedSearchTerm, setAppliedSearchTerm] = useState<string>('');
-  const [appliedGen, setAppliedGen] = useState<string>('all');
+  const [searchTerm, setSearchTerm] = useState<string>(saved?.search ?? '');
+  const [selectedGen, setSelectedGen] = useState<string>(saved?.gen ?? 'all');
+  const [filters, setFilters] = useState({ search: saved?.search ?? '', gen: saved?.gen ?? 'all' });
+  const { search: appliedSearchTerm, gen: appliedGen } = filters;
 
-  // 계산된 값들
-  const totalPages = useMemo(() => Math.max(1, Math.ceil(total / size)), [total, size]);
+  const rememberList = () => {
+    const projectList = { page, search: appliedSearchTerm, gen: appliedGen, top: window.scrollY };
+    window.history.replaceState({ ...window.history.state, projectList }, '');
+  };
 
-  // 서버에서 이미 필터링된 데이터를 사용 (클라이언트 사이드 필터링 제거)
-  const filteredProjects = useMemo(() => {
-    return allProjects; // 서버에서 이미 필터링된 데이터를 그대로 사용
-  }, [allProjects]);
-
-  // 프로젝트 목록 조회
-  const fetchProjectList = useCallback(async (isSearch = false) => {
-    try {
-      if (isSearch) {
-        setIsSearchLoading(true);
-      } else {
-        setIsLoading(true);
-      }
-      
-      let params: any = {
-        page: page,
-        size: size,
-        // status 필터 제거: 모든 상태의 프로젝트 조회
-      };
-
-      // 검색어 필터 적용
-      if (appliedSearchTerm.trim()) {
-        params.search = appliedSearchTerm.trim();
-      }
-
-      // 기수 필터 적용 (전체가 아닐 때만)
-      if (appliedGen !== 'all') {
-        if (appliedGen === 'previous') {
-          // 이전기수는 4기 이하
-          params.gen = '4';
-        } else {
-          params.gen = parseInt(appliedGen);
-        }
-      }
-
-      const response = await fetchProjects(params);
-      setTotal(response.total || 0);
-      setImageErrors({});
-    } catch (err) {
-      console.error('Failed to fetch projects:', err);
-      setTotal(0);
-    } finally {
-      if (isSearch) {
-        setIsSearchLoading(false);
-      } else {
-        setIsLoading(false);
-      }
-    }
-  }, [page, size, appliedSearchTerm, appliedGen, fetchProjects]);
-
-  // 초기 로딩 및 페이지 변경 시 목록 다시 로드
   useEffect(() => {
-    fetchProjectList();
-  }, [page, appliedSearchTerm, appliedGen, fetchProjectList]);
+    if (!saved) return;
+    window.scrollTo(0, saved.top);
+    window.history.replaceState({ ...window.history.state, projectList: undefined }, '');
+  }, [saved]);
+
+  const matches = useMemo(() => {
+    if (!review) return null;
+    const fold = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const term = fold(appliedSearchTerm.trim());
+    return review.filter(project => {
+      if (appliedGen === 'previous' ? project.gen > previousGenLimit : appliedGen !== 'all' && String(project.gen) !== appliedGen) return false;
+      return !term || [project.title, ...(project.keywords || [])].some(s => fold(s).includes(term));
+    });
+  }, [review, appliedGen, appliedSearchTerm]);
+  const total = matches?.length ?? result.total;
+  const totalPages = useMemo(() => Math.max(1, Math.ceil(total / size)), [total, size]);
+  const filteredProjects = matches ? matches.slice((page - 1) * size, page * size) : result.projects;
+
+  // 검색 조건과 페이지를 함께 적용한 뒤 마지막 요청의 목록과 개수만 반영한다.
+  useEffect(() => {
+    if (review) return;
+    let active = true;
+    setIsLoading(true);
+    const generation = filters.gen === 'previous' ? { max_gen: previousGenLimit } : { gen: Number(filters.gen) };
+    project.list({
+      page, size,
+      ...(filters.search && { search: filters.search }),
+      ...(filters.gen !== 'all' && generation),
+    }).then(response => {
+      if (!active) return;
+      setResult(response);
+      setImageErrors({});
+    }).catch(err => {
+      if (!active) return;
+      console.error('Failed to fetch projects:', err);
+      setResult({ projects: [], total: 0 });
+    }).finally(() => {
+      if (active) setIsLoading(false);
+    });
+    return () => { active = false; };
+  }, [review, page, size, filters, project]);
 
   // 검색 핸들러
   const handleSearch = useCallback(() => {
-    setAppliedSearchTerm(searchTerm);
-    setAppliedGen(selectedGen);
+    setFilters({ search: searchTerm.trim(), gen: selectedGen });
     setPage(1);
-    fetchProjectList(true);
-  }, [searchTerm, selectedGen, fetchProjectList]);
+  }, [searchTerm, selectedGen]);
 
   // 초기화 핸들러
   const handleReset = useCallback(() => {
     setSearchTerm('');
     setSelectedGen('all');
-    setAppliedSearchTerm('');
-    setAppliedGen('all');
+    setFilters({ search: '', gen: 'all' });
     setPage(1);
-    fetchProjectList(true);
-  }, [fetchProjectList]);
+  }, []);
 
   // 페이지 이동
   const prevPage = useCallback(() => {
     if (page > 1) {
       setPage(page - 1);
+      if (review) window.scrollTo(0, 0);
     }
-  }, [page]);
+  }, [page, review]);
 
   const nextPage = useCallback(() => {
     if (page < totalPages) {
       setPage(page + 1);
+      if (review) window.scrollTo(0, 0);
     }
-  }, [page, totalPages]);
+  }, [page, totalPages, review]);
 
   // 기수별 색상 반환 (멤버 페이지와 동일한 스타일)
   const getGenColor = (gen: number) => {
-    if (gen <= 4) return 'bg-gray-500/20 text-gray-300'; // 4기 이하는 이전기수로 회색
+    if (gen <= previousGenLimit) return 'bg-gray-500/20 text-gray-300';
     return 'bg-[#8B0000] text-[#ffa282]';
   };
 
@@ -164,7 +152,7 @@ export default function ProjectPage() {
     { value: 'all', label: '전체 기수' },
     ...Array.from({ length: getCurrentGen() }, (_, i) => {
       const gen = getCurrentGen() - i; // 최신 기수부터 역순으로
-      if (gen > 4) {
+      if (gen > previousGenLimit) {
         return {
           value: gen.toString(),
           label: `${gen}기`
@@ -226,7 +214,7 @@ export default function ProjectPage() {
 
         <div className="px-4 py-6">
           {/* 검색 및 필터 - 로그인 상태에서만 표시 */}
-          {isAuthenticated() && (
+          {isAuthenticated && (
             <div className="mb-6 space-y-4">
               <QueryBar
                 searchTerm={searchTerm}
@@ -241,7 +229,6 @@ export default function ProjectPage() {
                 ]}
                 onSearch={handleSearch}
                 onReset={handleReset}
-                isLoading={isSearchLoading}
                 placeholder="프로젝트명, 키워드를 검색해보세요!"
               />
             </div>
@@ -285,7 +272,7 @@ export default function ProjectPage() {
 
       <div className="px-4 py-6">
         {/* 검색 및 필터 - 로그인 상태에서만 표시 */}
-        {isAuthenticated() && (
+        {isAuthenticated && (
           <div className="mb-6 space-y-4">
             <QueryBar
               searchTerm={searchTerm}
@@ -300,14 +287,13 @@ export default function ProjectPage() {
               ]}
               onSearch={handleSearch}
               onReset={handleReset}
-              isLoading={isSearchLoading}
               placeholder="프로젝트명, 키워드를 검색해보세요!"
             />
           </div>
         )}
 
         {/* 검색 결과 수 */}
-        {(appliedSearchTerm || appliedGen !== 'all') && (
+        {!isLoading && (appliedSearchTerm || appliedGen !== 'all') && (
           <div className="mb-4 text-sm text-[#e0e0e0]">
             검색 결과: {total}개
           </div>
@@ -330,7 +316,8 @@ export default function ProjectPage() {
               <GlassCard 
                 key={project.id} 
                 className="overflow-hidden hover:bg-white/20 transition-colors border border-white/20 cursor-pointer group"
-                onClick={() => window.location.href = `/project/${project.id}`}
+                href={review ? reviewProjectUrl(project.id) : undefined}
+                onClick={review ? rememberList : () => { window.location.href = `/project-detail?id=${project.id}`; }}
               >
                 <div className="p-4">
                   {/* 프로젝트 이미지 */}
@@ -338,7 +325,9 @@ export default function ProjectPage() {
                     <div className="w-full aspect-video rounded-lg overflow-hidden bg-white/10">
                       {project.thumbnail_url && !imageErrors[project.id.toString()] ? (
                         <Image
-                          src={getThumbnailUrl(project.thumbnail_url, 400)}
+                          src={review ? project.thumbnail_url : getThumbnailUrl(project.thumbnail_url, 400)}
+                          crossOrigin={review ? 'anonymous' : undefined}
+                          referrerPolicy={review ? 'no-referrer' : undefined}
                           alt={project.title}
                           width={400}
                           height={225}
@@ -362,7 +351,7 @@ export default function ProjectPage() {
                           {project.title}
                     </h3>
                         <span className={`px-1.5 py-0.5 text-xs rounded-full font-medium flex font-semibold items-center gap-1 flex-shrink-0 ${getGenColor(project.gen)}`}>
-                          {project.gen <= 4 ? '이전기수' : `${project.gen}기`}
+                          {project.gen <= previousGenLimit ? '이전기수' : `${project.gen}기`}
                         </span>
                       </div>
                   </div>
@@ -406,7 +395,7 @@ export default function ProjectPage() {
         )}
 
         {/* 빈 상태 */}
-        {!isLoading && !isSearchLoading && allProjects.length === 0 && (
+        {!isLoading && filteredProjects.length === 0 && (
           <div className="px-4 py-5 sm:p-6">
             <div className="text-center">
               <FontAwesomeIcon icon={faFolder} className="mx-auto h-12 w-12 text-gray-400 mb-4" />

@@ -46,7 +46,7 @@ const navbarItems = [
     name: '랜딩',
     href: '/admin/landing',
     icon: faHandshake,
-    requiredGrant: 'Administrator'
+    requiredGrant: 'Super'
   },
   {
     name: '이벤트',
@@ -68,6 +68,7 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   const canAccessAdministrator = useAuthStore((s) => s.canAccessAdministrator);
+  const canAccessSuper = useAuthStore((s) => s.canAccessSuper());
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const router = useRouter();
   const pathname = usePathname();
@@ -112,6 +113,8 @@ export default function AdminLayout({
 
   const hasAccess = (requiredGrant: string) => {
     switch (requiredGrant) {
+      case 'Super':
+        return canAccessSuper;
       case 'Manager':
         return canAccessAdministrator(); // Manager 역할 제거, Administrator로 대체
       case 'Administrator':

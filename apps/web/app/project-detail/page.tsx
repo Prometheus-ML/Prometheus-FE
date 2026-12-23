@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { Suspense, useState, useEffect, useContext } from 'react';
+import { ProjectReview } from '@/src/components/project/ProjectReview';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useProject, useImage, useMember } from '@prometheus-fe/hooks';
@@ -91,13 +92,39 @@ function ConfirmModal({ show, title, message, confirmText, onConfirm, onCancel }
 }
 
 export default function ProjectDetailPage() {
-  const params = useParams();
+  return (
+    <Suspense fallback={<p role="status">프로젝트를 불러오는 중입니다.</p>}>
+      <ProjectFromUrl />
+    </Suspense>
+  );
+}
+
+function ProjectFromUrl() {
+  const params = useSearchParams();
+  const projectId = params.get('id');
+  const review = useContext(ProjectReview);
+  if (params.has('review') && (!review || params.get('review') !== '1')) {
+    return <p role="alert" className="p-8 text-center text-white">운영 백업을 확인할 수 없습니다.</p>;
+  }
+  if (!projectId || !/^[1-9]\d*$/.test(projectId) || !Number.isSafeInteger(Number(projectId))) {
+    return (
+      <main className="mx-auto max-w-4xl px-6 py-16 text-white">
+        <p>유효한 프로젝트 주소가 아닙니다.</p>
+        <Link href="/project">프로젝트 목록으로 돌아가기</Link>
+      </main>
+    );
+  }
+
+  return <ProjectContent key={projectId} projectId={projectId} />;
+}
+
+function ProjectContent({ projectId }: { projectId: string }) {
   const router = useRouter();
-  const projectId = params?.id as string;
+  const review = useContext(ProjectReview);
 
   const {
-    selectedProject,
-    projectMembers,
+    selectedProject: apiProject,
+    projectMembers: apiMembers,
     isLoadingProject,
     isLoadingMembers,
     fetchProject,
@@ -111,6 +138,10 @@ export default function ProjectDetailPage() {
     isProjectLeader,
     isProjectMember,
   } = useProject();
+  const snapshot = review?.find(project => project.id === Number(projectId));
+  const selectedProject = review ? snapshot : apiProject;
+  const projectMembers = review ? snapshot?.team ?? [] : apiMembers;
+  const [panelFailed, setPanelFailed] = useState(false);
 
   const { getMember } = useMember();
 
@@ -125,9 +156,9 @@ export default function ProjectDetailPage() {
 
   // 실제 인증 상태 사용
   const { canAccessAdministrator, isAuthenticated } = useAuthStore();
-  const canManage = canAccessAdministrator(); // Administrator 이상
-  const isLeader = isProjectLeader(parseInt(projectId)); // 현재 사용자가 프로젝트 팀장인지
-  const isMember = isProjectMember(parseInt(projectId)); // 현재 사용자가 프로젝트 멤버인지
+  const canManage = !review && canAccessAdministrator(); // Administrator 이상
+  const isLeader = !review && isProjectLeader(parseInt(projectId)); // 현재 사용자가 프로젝트 팀장인지
+  const isMember = !review && isProjectMember(parseInt(projectId)); // 현재 사용자가 프로젝트 멤버인지
   const isActiveProject = selectedProject?.status === 'active'; // 프로젝트가 active 상태인지
   
   // Administrator 이상이거나, 프로젝트 멤버이면서 active 상태일 때만 수정 가능
@@ -185,14 +216,15 @@ export default function ProjectDetailPage() {
   );
 
   useEffect(() => {
-    if (projectId) {
-      Promise.all([loadProject(), loadMembers()]);
-    }
-  }, [projectId]);
+    if (review) return;
+    void (async () => {
+      if (await loadProject()) await loadMembers();
+    })();
+  }, [projectId, review]);
 
   // 좋아요 토글 처리
   const handleLikeToggle = async () => {
-    if (!selectedProject || likeLoading || isLikeUpdating) return;
+    if (review || !selectedProject || likeLoading || isLikeUpdating) return;
     
     // 로그인하지 않은 사용자는 좋아요 기능 사용 불가
     if (!isAuthenticated()) {
@@ -225,10 +257,11 @@ export default function ProjectDetailPage() {
   const loadProject = async () => {
     try {
       setError('');
-      await fetchProject(parseInt(projectId));
-    } catch (e: any) {
-      console.error(e);
-      setError(e.message || '프로젝트를 불러오지 못했습니다.');
+      await fetchProject(Number(projectId));
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '프로젝트를 불러오지 못했습니다.');
+      return false;
     }
   };
 
@@ -296,7 +329,7 @@ export default function ProjectDetailPage() {
   };
 
   // Loading state with skeleton
-  if (isLoadingProject && !error && !isLikeUpdating) {
+  if (!review && (isLoadingProject || !selectedProject) && !error && !isLikeUpdating) {
     return (
       <div className="md:max-w-6xl max-w-xl mx-auto min-h-screen font-pretendard">
         {/* 헤더 */}
@@ -389,106 +422,14 @@ export default function ProjectDetailPage() {
     );
   }
 
-  if (error) {
+  if (error || !selectedProject) {
     return (
-      <div className="md:max-w-6xl max-w-xl mx-auto min-h-screen font-pretendard">
-        <div className="p-3 bg-red-500/20 border border-red-500/30 rounded-md text-red-400 text-center">
-          {error}
-        </div>
-      </div>
-    );
-  }
-
-  if (!selectedProject) {
-    return (
-      <div className="md:max-w-6xl max-w-xl mx-auto min-h-screen font-pretendard">
-        {/* 헤더 */}
-        <header className="mx-4 px-6 py-6 border-b border-white/20">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <button 
-                onClick={() => router.back()} 
-                className="w-10 h-10 flex items-center justify-center text-[#FFFFFF] hover:text-[#e0e0e0] transition-colors"
-              >
-                <FontAwesomeIcon icon={faArrowLeft} className="w-5 h-5" />
-              </button>
-              <div>
-                <h1 className="text-xl font-kimm-bold text-[#FFFFFF]">프로젝트 상세</h1>
-                <p className="text-sm font-pretendard text-[#e0e0e0]">프로젝트 정보 및 팀원</p>
-              </div>
-            </div>
-          </div>
-        </header>
-
-        <div className="px-4 py-6">
-          {/* 프로젝트 제목 및 메타 정보 Skeleton */}
-          <div className="flex items-start justify-between mb-6">
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-4">
-                <div className="w-48 h-8 bg-gray-600 rounded"></div>
-                <div className="w-20 h-6 bg-gray-600 rounded"></div>
-                <div className="w-12 h-6 bg-gray-600 rounded"></div>
-              </div>
-              
-              {/* 프로젝트 링크 아이콘 Skeleton */}
-              <div className="flex items-center gap-4 mb-6">
-                <div className="w-6 h-6 bg-gray-600 rounded"></div>
-                <div className="w-6 h-6 bg-gray-600 rounded"></div>
-              </div>
-            </div>
-            
-            {/* 수정 버튼 Skeleton */}
-            <div className="w-16 h-8 bg-gray-600 rounded"></div>
-          </div>
-
-          {/* 이미지가 없을 때 빈 로고 표시 Skeleton */}
-          <div className="mb-8 flex justify-center">
-            <div className="w-64 h-64 bg-gray-600 rounded-lg"></div>
-          </div>
-
-          {/* 프로젝트 설명 Skeleton */}
-          <div className="mb-8">
-            <GlassCard className="p-6">
-              <div className="space-y-2">
-                <div className="w-full h-4 bg-gray-600 rounded"></div>
-                <div className="w-3/4 h-4 bg-gray-600 rounded"></div>
-                <div className="w-1/2 h-4 bg-gray-600 rounded"></div>
-              </div>
-            </GlassCard>
-          </div>
-
-          {/* 액션 버튼들 Skeleton */}
-          <div className="mb-8 flex items-center space-x-2">
-            <div className="w-16 h-8 bg-gray-600 rounded"></div>
-            <div className="w-16 h-8 bg-gray-600 rounded"></div>
-            <div className="w-16 h-8 bg-gray-600 rounded"></div>
-          </div>
-        </div>
-
-        {/* 구성원 Skeleton */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-2">
-            <GlassCard className="p-6">
-              <h2 className="text-lg font-semibold mb-4 text-white flex items-center">
-                <FontAwesomeIcon icon={faUsers} className="mr-2" />
-                구성원
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                {Array.from({ length: 6 }).map((_, index) => (
-                  <div key={index} className="bg-white/10 border border-white/20 rounded-lg p-3 text-center">
-                    <div className="flex items-center justify-center gap-1 mb-2">
-                      <div className="w-12 h-5 bg-gray-600 rounded"></div>
-                      <div className="w-20 h-6 bg-gray-600 rounded"></div>
-                      <div className="w-8 h-4 bg-gray-600 rounded"></div>
-                    </div>
-                    <div className="w-full h-3 bg-gray-600 rounded mt-2"></div>
-                  </div>
-                ))}
-              </div>
-            </GlassCard>
-          </div>
-        </div>
-      </div>
+      <main className="mx-auto max-w-4xl px-6 py-16 text-center text-white">
+        <p role="alert">{error || '프로젝트를 찾을 수 없습니다.'}</p>
+        <Link href="/project" className="mt-4 inline-block text-red-400 hover:text-red-300">
+          프로젝트 목록으로 돌아가기
+        </Link>
+      </main>
     );
   }
 
@@ -524,13 +465,13 @@ export default function ProjectDetailPage() {
               {/* 좋아요 버튼 - 제목 오른쪽에 */}
               <button
                 onClick={handleLikeToggle}
-                disabled={likeLoading || !isAuthenticated()}
+                disabled={!!review || likeLoading || !isAuthenticated()}
                 className={`inline-flex items-center px-1 py-1 text-sm transition-colors ${
                   selectedProject.is_liked
                     ? 'text-red-300 hover:text-red-200'
                     : 'text-white hover:text-gray-300'
                 } ${likeLoading || !isAuthenticated() ? 'opacity-50 cursor-not-allowed' : ''}`}
-                title={!isAuthenticated() ? '로그인이 필요한 기능입니다' : ''}
+                title={review ? '운영 백업은 읽기 전용입니다' : !isAuthenticated() ? '로그인이 필요한 기능입니다' : ''}
               >
                 <FontAwesomeIcon 
                   icon={faHeart} 
@@ -581,7 +522,7 @@ export default function ProjectDetailPage() {
           {/* 수정 버튼 - team_leader일 때만 오른쪽 위에 고정 */}
           {isMember && (
             <Link
-              href={`/project/${projectId}/edit`}
+              href={`/project-edit?id=${projectId}`}
               className="inline-flex items-center px-3 py-1.5 rounded bg-white/10 border border-white/20 text-white hover:bg-white/20 transition-colors flex-shrink-0"
             >
               <FontAwesomeIcon icon={faEdit} className="mr-1 h-3 w-3" />
@@ -591,7 +532,7 @@ export default function ProjectDetailPage() {
         </div>
 
         {/* 이미지가 없을 때 빈 로고 표시 */}
-        {!isValidUrl(selectedProject.thumbnail_url) && !isValidUrl(selectedProject.panel_url) && (
+        {(panelFailed || (!isValidUrl(selectedProject.thumbnail_url) && !isValidUrl(selectedProject.panel_url))) && (
           <div className="mb-8 flex justify-center">
             <div className="w-64 h-64 bg-white/10 rounded-lg flex items-center justify-center">
               <FontAwesomeIcon icon={faFolder} className="text-white/30 text-6xl" />
@@ -626,15 +567,18 @@ export default function ProjectDetailPage() {
               />
             </div>
           )} */}
-          {isValidUrl(selectedProject.panel_url) && (
+          {!panelFailed && isValidUrl(selectedProject.panel_url) && (
               <div className="mb-6">
               <Image
-                  src={getThumbnailUrl(selectedProject.panel_url!, 1000)}
+                  src={review ? selectedProject.panel_url! : getThumbnailUrl(selectedProject.panel_url!, 1000)}
+                  crossOrigin={review ? 'anonymous' : undefined}
+                  referrerPolicy={review ? 'no-referrer' : undefined}
                 alt="프로젝트 패널 이미지"
                   className="w-full max-w-5xl mx-auto rounded-lg shadow-lg object-cover"
                   width={1000}
                   height={500}
                 onError={(e) => {
+                  if (review) return setPanelFailed(true);
                   const target = e.target as HTMLImageElement;
                   if (target.src !== selectedProject.panel_url!) {
                     target.src = selectedProject.panel_url!;
@@ -702,22 +646,22 @@ export default function ProjectDetailPage() {
         </div>
       </div>
 
-      <ConfirmModal
+      {!review && <ConfirmModal
         show={confirmDelete}
         title="프로젝트 삭제"
         message="정말 삭제하시겠습니까?"
         confirmText="삭제"
         onConfirm={handleDeleteProject}
         onCancel={() => setConfirmDelete(false)}
-      />
+      />}
 
-      <AddMemberModal
+      {!review && <AddMemberModal
         show={showMemberModal}
         mode={memberModalMode}
         member={selectedMember}
         onClose={closeMemberModal}
         onSubmit={submitMember}
-      />
+      />}
     </div>
   );
 }

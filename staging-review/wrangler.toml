@@ -1,0 +1,11 @@
+name = "prometheus-web-staging"
+compatibility_date = "2026-11-14"
+pages_build_output_dir = "./site"
+
+[[env.production.services]]
+binding = "REVIEW"
+service = "prometheus-isolated-8805a06974b9"
+
+[[env.production.services]]
+binding = "AUTH"
+service = "prometheus-api-staging"

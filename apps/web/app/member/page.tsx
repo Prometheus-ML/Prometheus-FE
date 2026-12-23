@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Image from 'next/image';
 import { useAuthStore } from '@prometheus-fe/stores';
 import { useImage, useMember } from '@prometheus-fe/hooks';
@@ -28,6 +28,7 @@ export default function MemberPage() {
 
   // 상태 관리
   const [members, setMembers] = useState<(MemberPublicListItem | MemberPrivateListItem)[]>([]);
+  const memberRequestId = useRef(0);
   const [total, setTotal] = useState<number>(0);
   const [totalAll, setTotalAll] = useState<number>(0); // 전체 멤버 수 (필터링과 무관)
   const [page, setPage] = useState<number>(1);
@@ -116,6 +117,7 @@ export default function MemberPage() {
 
   // 사용자 목록 조회
   const fetchMembers = useCallback(async (isSearch = false) => {
+    const requestId = ++memberRequestId.current;
     try {
       if (isSearch) {
         setIsSearchLoading(true);
@@ -150,17 +152,18 @@ export default function MemberPage() {
         response = await getPublicMembers(params);
       }
 
+      if (requestId !== memberRequestId.current) return;
       setMembers(response.members || []);
       setTotal(response.total || 0);
       setImageErrors({});
     } catch (err) {
+      if (requestId !== memberRequestId.current) return;
       console.error('Failed to fetch members:', err);
       setMembers([]);
       setTotal(0);
     } finally {
-      if (isSearch) {
+      if (requestId === memberRequestId.current) {
         setIsSearchLoading(false);
-      } else {
         setIsLoading(false);
       }
     }
@@ -219,15 +222,18 @@ export default function MemberPage() {
 
   // 검색 핸들러
   const handleSearch = useCallback(() => {
+    const unchanged = searchTerm === appliedSearchTerm && selectedGen === appliedGen &&
+      selectedStatus === appliedStatus && page === 1;
     setAppliedSearchTerm(searchTerm);
     setAppliedGen(selectedGen);
     setAppliedStatus(selectedStatus);
     setPage(1);
-    fetchMembers(true);
-  }, [searchTerm, selectedGen, selectedStatus, fetchMembers]);
+    if (unchanged) fetchMembers(true);
+  }, [searchTerm, selectedGen, selectedStatus, appliedSearchTerm, appliedGen, appliedStatus, page, fetchMembers]);
 
   // 초기화 핸들러
   const handleReset = useCallback(() => {
+    const unchanged = !appliedSearchTerm && appliedGen === 'all' && appliedStatus === 'all' && page === 1;
     setSearchTerm('');
     setSelectedGen('all');
     setSelectedStatus('all');
@@ -235,8 +241,8 @@ export default function MemberPage() {
     setAppliedGen('all');
     setAppliedStatus('all');
     setPage(1);
-    fetchMembers(true);
-  }, [fetchMembers]);
+    if (unchanged) fetchMembers(true);
+  }, [appliedSearchTerm, appliedGen, appliedStatus, page, fetchMembers]);
 
   // Skeleton UI Component
   const SkeletonCard = () => (

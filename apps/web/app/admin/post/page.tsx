@@ -104,7 +104,7 @@ export default function AdminPostPage() {
 
   const getAuthorDisplayName = (post: any) => {
     // 백엔드에서 제공하는 author_name과 author_gen을 직접 사용
-    if (post.author_name && post.author_gen) {
+    if (post.author_name && post.author_gen != null) {
       return `${post.author_gen}기 ${post.author_name}`;
     }
     return post.author_id; // 멤버 정보가 없으면 ID로 표시

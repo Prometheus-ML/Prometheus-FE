@@ -10,6 +10,8 @@ export interface Group {
   owner_name: string;
   owner_gen: number;
   like_count?: number;
+  is_liked?: boolean;
+  membership_status?: MyGroupMembership['status'] | 'none';
   deadline?: string;  // 마감 기한 추가
   created_at: string;  // 생성 시간 추가
 }
@@ -19,6 +21,13 @@ export interface GroupMember {
   role: string;
   name: string;
   gen: number;
+}
+
+export interface MyGroupMembership {
+  group_id: number;
+  member_id: string;
+  status: 'approved' | 'pending' | 'rejected';
+  role: string;
 }
 
 export interface GroupJoinRequest {

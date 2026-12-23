@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useContext } from 'react';
+import { ReviewProfileContext } from '@/src/context/ReviewProfile';
 import { Event, AttendanceStatus, MemberSummaryResponse } from '@prometheus-fe/types';
 import { useEvent, useMyAttendance, useAttendanceCodeManagement, useAttendance, useAttendanceManagement } from '@prometheus-fe/hooks';
 import Portal from '@/src/components/Portal';
@@ -34,6 +35,7 @@ export default function AttendanceModal({
   event, 
   isAdmin = false
 }: AttendanceModalProps) {
+  const readOnly = useContext(ReviewProfileContext) !== null;
   const { getMyAttendanceForEvent, checkInAttendance } = useMyAttendance();
   const { generateAttendanceCode, deleteAttendanceCode, getAttendanceCode, isGenerating: isLoadingCode } = useAttendanceCodeManagement();
   const { attendances, isLoading: isLoadingAttendances, fetchAttendances } = useAttendance();
@@ -82,14 +84,14 @@ export default function AttendanceModal({
           fetchAttendances(event.id);
           fetchParticipants(event.id);
           // 출석 코드 조회
-          fetchAttendanceCode(event.id);
+          if (!readOnly) fetchAttendanceCode(event.id);
         }
       } else {
         // event가 null인 경우 내 출석 목록 가져오기
         fetchMyAttendances();
       }
     }
-  }, [isOpen, event, getMyAttendanceForEvent, isAdmin, fetchAttendances, fetchParticipants, fetchMyAttendances]);
+  }, [isOpen, event, getMyAttendanceForEvent, isAdmin, readOnly, fetchAttendances, fetchParticipants, fetchMyAttendances]);
 
   if (!isOpen) return null;
 
@@ -593,7 +595,9 @@ export default function AttendanceModal({
                     </h3>
 
                                          <div className="space-y-4">
-                       {event.isAttendanceCodeRequired ? (
+                       {readOnly ? (
+                         <p className="text-gray-300 text-sm">읽기 전용 사본에서는 출석 코드를 표시하지 않습니다.</p>
+                       ) : event.isAttendanceCodeRequired ? (
                          currentAttendanceCode ? (
                            <div className="p-4 bg-green-500/20 border border-green-500/30 rounded-lg">
                              <div className="space-y-3">

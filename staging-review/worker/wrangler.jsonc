@@ -1,0 +1,13 @@
+{
+  "name": "prometheus-isolated-8805a06974b9",
+  "main": "index.mjs",
+  "compatibility_date": "2026-11-13",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "services": [{ "binding": "AUTH", "service": "prometheus-api-staging" }],
+  "durable_objects": {
+    "bindings": [{ "name": "STORE", "class_name": "PrometheusStore" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PrometheusStore"] }]
+}

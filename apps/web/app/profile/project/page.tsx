@@ -63,7 +63,7 @@ export default function ProjectPage() {
               return (
                 <Link
                   key={project.id}
-                  href={`/project/${project.id}`}
+                  href={`/project-detail?id=${project.id}`}
                   className="block bg-white/10 rounded-lg p-4 hover:bg-white/20 transition-colors cursor-pointer group"
                 >
                   <div className="flex justify-between items-start">
